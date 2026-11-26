@@ -209,8 +209,7 @@
             await window.api.post("/api/auth/register", {
               name,
               email,
-              password,
-              role: "STUDENT"
+              password
             });
 
             window.common.showToast("Registration submitted! Your student account is pending administrator approval.", "success", 6000);

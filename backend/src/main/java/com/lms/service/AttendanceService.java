@@ -21,6 +21,7 @@ public class AttendanceService {
     private final CourseRepository courseRepository;
     private final UserRepository userRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final EnrollmentService enrollmentService;
     private final AuditLogService auditLogService;
 
     public AttendanceService(AttendanceSessionRepository sessionRepository,
@@ -28,12 +29,14 @@ public class AttendanceService {
                              CourseRepository courseRepository,
                              UserRepository userRepository,
                              EnrollmentRepository enrollmentRepository,
+                             EnrollmentService enrollmentService,
                              AuditLogService auditLogService) {
         this.sessionRepository = sessionRepository;
         this.recordRepository = recordRepository;
         this.courseRepository = courseRepository;
         this.userRepository = userRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.enrollmentService = enrollmentService;
         this.auditLogService = auditLogService;
     }
 
@@ -42,12 +45,7 @@ public class AttendanceService {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + courseId));
 
-        User teacher = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Teacher not found with email: " + teacherEmail));
-
-        if (!course.getTeacher().getId().equals(teacher.getId()) && teacher.getRole() != Role.ADMIN) {
-            throw new ForbiddenException("You are not authorized to mark attendance for this course");
-        }
+        User teacher = enrollmentService.requireCourseTeacherOrAdmin(course, teacherEmail);
 
         if (sessionRepository.findByCourseIdAndSessionDate(courseId, request.getSessionDate()).isPresent()) {
             throw new BadRequestException("An attendance session already exists for this course on date " + request.getSessionDate());
@@ -63,6 +61,9 @@ public class AttendanceService {
             for (AttendanceRecordRequest recReq : request.getRecords()) {
                 User student = userRepository.findById(recReq.getStudentId())
                         .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + recReq.getStudentId()));
+                if (!enrollmentService.isStudentEnrolled(student.getId(), courseId)) {
+                    throw new BadRequestException("Student " + student.getId() + " is not enrolled in this course");
+                }
                 records.add(new AttendanceRecord(session, student, recReq.getStatus(), recReq.getRemarks()));
             }
         } else {
@@ -78,32 +79,38 @@ public class AttendanceService {
         auditLogService.logAction(teacherEmail, "ATTENDANCE_SESSION_CREATED", "AttendanceSession",
                 String.valueOf(session.getId()), "Topic: " + session.getTopic() + " on " + session.getSessionDate(), null);
 
-        return mapToSessionResponse(session, enrollments.size());
+        return mapToSessionResponse(session, enrollments.size(), null);
     }
 
     @Transactional(readOnly = true)
-    public List<AttendanceSessionResponse> getCourseSessions(Long courseId) {
-        Course course = courseRepository.findById(courseId)
-                .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + courseId));
+    public List<AttendanceSessionResponse> getCourseSessions(Long courseId, String userEmail) {
+        enrollmentService.checkStudentEnrollmentOrTeacherAdmin(courseId, userEmail);
+        User requester = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        Long filterStudentId = requester.getRole() == Role.STUDENT ? requester.getId() : null;
+
         int totalEnrolled = enrollmentRepository.countByCourseIdAndStatus(courseId, EnrollmentStatus.ACTIVE);
 
         return sessionRepository.findByCourseIdOrderBySessionDateDesc(courseId).stream()
-                .map(s -> mapToSessionResponse(s, totalEnrolled))
+                .map(s -> mapToSessionResponse(s, totalEnrolled, filterStudentId))
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public AttendanceSessionResponse getSessionById(Long sessionId) {
+    public AttendanceSessionResponse getSessionById(Long sessionId, String userEmail) {
         AttendanceSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Attendance session not found with id: " + sessionId));
+        enrollmentService.requireCourseTeacherOrAdmin(session.getCourse(), userEmail);
         int totalEnrolled = enrollmentRepository.countByCourseIdAndStatus(session.getCourse().getId(), EnrollmentStatus.ACTIVE);
-        return mapToSessionResponse(session, totalEnrolled);
+        return mapToSessionResponse(session, totalEnrolled, null);
     }
 
     @Transactional
     public AttendanceSessionResponse updateRecord(Long sessionId, Long studentId, AttendanceStatus status, String remarks, String userEmail) {
         AttendanceRecord record = recordRepository.findBySessionIdAndStudentId(sessionId, studentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Attendance record not found for student in session"));
+
+        enrollmentService.requireCourseTeacherOrAdmin(record.getSession().getCourse(), userEmail);
 
         record.setStatus(status);
         if (remarks != null) {
@@ -114,7 +121,7 @@ public class AttendanceService {
         auditLogService.logAction(userEmail, "ATTENDANCE_RECORD_UPDATED", "AttendanceRecord",
                 String.valueOf(record.getId()), "Student ID: " + studentId + " -> " + status, null);
 
-        return getSessionById(sessionId);
+        return getSessionById(sessionId, userEmail);
     }
 
     @Transactional(readOnly = true)
@@ -154,7 +161,7 @@ public class AttendanceService {
         return summary;
     }
 
-    private AttendanceSessionResponse mapToSessionResponse(AttendanceSession session, int totalEnrolled) {
+    private AttendanceSessionResponse mapToSessionResponse(AttendanceSession session, int totalEnrolled, Long filterStudentId) {
         AttendanceSessionResponse res = new AttendanceSessionResponse();
         res.setId(session.getId());
         res.setCourseId(session.getCourse().getId());
@@ -175,6 +182,9 @@ public class AttendanceService {
         int abs = 0;
         List<AttendanceRecordResponse> recResponses = new ArrayList<>();
         for (AttendanceRecord r : recs) {
+            if (filterStudentId != null && !r.getStudent().getId().equals(filterStudentId)) {
+                continue;
+            }
             if (r.getStatus() == AttendanceStatus.PRESENT) pres++;
             else if (r.getStatus() == AttendanceStatus.ABSENT) abs++;
             recResponses.add(new AttendanceRecordResponse(

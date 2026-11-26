@@ -4,8 +4,10 @@ import com.lms.dto.CertificateResponse;
 import com.lms.dto.CourseProgressResponse;
 import com.lms.entity.Certificate;
 import com.lms.entity.Course;
+import com.lms.entity.Role;
 import com.lms.entity.User;
 import com.lms.exception.BadRequestException;
+import com.lms.exception.ForbiddenException;
 import com.lms.exception.ResourceNotFoundException;
 import com.lms.repository.CertificateRepository;
 import com.lms.repository.CourseRepository;
@@ -25,6 +27,7 @@ public class CertificateService {
     private final CourseRepository courseRepository;
     private final UserRepository userRepository;
     private final LessonProgressService progressService;
+    private final EnrollmentService enrollmentService;
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
 
@@ -32,12 +35,14 @@ public class CertificateService {
                               CourseRepository courseRepository,
                               UserRepository userRepository,
                               LessonProgressService progressService,
+                              EnrollmentService enrollmentService,
                               NotificationService notificationService,
                               AuditLogService auditLogService) {
         this.certificateRepository = certificateRepository;
         this.courseRepository = courseRepository;
         this.userRepository = userRepository;
         this.progressService = progressService;
+        this.enrollmentService = enrollmentService;
         this.notificationService = notificationService;
         this.auditLogService = auditLogService;
     }
@@ -56,8 +61,16 @@ public class CertificateService {
         User student = userRepository.findByEmail(studentEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentEmail));
 
+        if (student.getRole() != Role.STUDENT) {
+            throw new ForbiddenException("Only enrolled students can claim course certificates");
+        }
+
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found: " + courseId));
+
+        if (!enrollmentService.isStudentEnrolled(student.getId(), courseId)) {
+            throw new ForbiddenException("You must be enrolled in this course to generate a certificate");
+        }
 
         // Check if certificate already exists
         if (certificateRepository.existsByStudentIdAndCourseId(student.getId(), courseId)) {
@@ -66,7 +79,7 @@ public class CertificateService {
         }
 
         CourseProgressResponse progress = progressService.getCourseProgress(courseId, student.getEmail());
-        if (progress.getProgressPercentage() < 100) {
+        if (progress.getTotalLessons() <= 0 || progress.getProgressPercentage() < 100) {
             throw new BadRequestException("Certificate can only be issued upon 100% course syllabus completion (Current progress: " + progress.getProgressPercentage() + "%)");
         }
 

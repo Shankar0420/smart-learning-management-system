@@ -190,20 +190,8 @@
             roleIndicator.classList.remove("hidden");
           }
           if (roleHint) {
-            roleHint.innerHTML = `
-              <div class="demo-cred-card">
-                <div>
-                  <span style="font-weight: 600; color: #166534;">Faculty Account:</span>
-                  <code>teacher@lms.com</code> · <code>teacher123</code>
-                </div>
-                <button type="button" class="btn btn-xs btn-outline" id="autofill-teacher-btn">Quick Fill</button>
-              </div>
-            `;
-            roleHint.classList.remove("hidden");
-            document.getElementById("autofill-teacher-btn")?.addEventListener("click", () => {
-              document.getElementById("email").value = "teacher@lms.com";
-              document.getElementById("password").value = "teacher123";
-            });
+            roleHint.innerHTML = "";
+            roleHint.classList.add("hidden");
           }
           if (footerLinks) {
             footerLinks.innerHTML = `
@@ -216,7 +204,7 @@
         } else if (requestedRole === "STUDENT") {
           if (titleEl) titleEl.innerText = "Student Portal Sign In";
           if (subtitleEl) subtitleEl.innerText = "Enter student credentials to access enrolled courses, lessons & quizzes";
-          if (emailInput) emailInput.placeholder = "student1@lms.com";
+          if (emailInput) emailInput.placeholder = "student@galgotiasuniversity.edu.in";
           if (submitBtnText) submitBtnText.innerText = "Sign In as Student";
           if (roleIndicator) {
             roleIndicator.className = "role-badge role-badge-student";
@@ -224,20 +212,8 @@
             roleIndicator.classList.remove("hidden");
           }
           if (roleHint) {
-            roleHint.innerHTML = `
-              <div class="demo-cred-card">
-                <div>
-                  <span style="font-weight: 600; color: #1e40af;">Student Account:</span>
-                  <code>student1@lms.com</code> · <code>student123</code>
-                </div>
-                <button type="button" class="btn btn-xs btn-outline" id="autofill-student-btn">Quick Fill</button>
-              </div>
-            `;
-            roleHint.classList.remove("hidden");
-            document.getElementById("autofill-student-btn")?.addEventListener("click", () => {
-              document.getElementById("email").value = "student1@lms.com";
-              document.getElementById("password").value = "student123";
-            });
+            roleHint.innerHTML = "";
+            roleHint.classList.add("hidden");
           }
           if (footerLinks) {
             footerLinks.innerHTML = `
@@ -248,7 +224,7 @@
         } else if (requestedRole === "ADMIN") {
           if (titleEl) titleEl.innerText = "Administrator Sign In";
           if (subtitleEl) subtitleEl.innerText = "Enter administrative credentials for system supervision";
-          if (emailInput) emailInput.placeholder = "admin@lms.com";
+          if (emailInput) emailInput.placeholder = "admin@galgotiasuniversity.edu.in";
           if (submitBtnText) submitBtnText.innerText = "Sign In as Admin";
           if (roleIndicator) {
             roleIndicator.className = "role-badge role-badge-admin";
@@ -256,20 +232,8 @@
             roleIndicator.classList.remove("hidden");
           }
           if (roleHint) {
-            roleHint.innerHTML = `
-              <div class="demo-cred-card">
-                <div>
-                  <span style="font-weight: 600; color: #6b21a8;">Admin Account:</span>
-                  <code>admin@lms.com</code> · <code>admin123</code>
-                </div>
-                <button type="button" class="btn btn-xs btn-outline" id="autofill-admin-btn">Quick Fill</button>
-              </div>
-            `;
-            roleHint.classList.remove("hidden");
-            document.getElementById("autofill-admin-btn")?.addEventListener("click", () => {
-              document.getElementById("email").value = "admin@lms.com";
-              document.getElementById("password").value = "admin123";
-            });
+            roleHint.innerHTML = "";
+            roleHint.classList.add("hidden");
           }
           if (footerLinks) {
             footerLinks.innerHTML = `

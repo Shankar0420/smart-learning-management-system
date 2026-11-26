@@ -20,8 +20,8 @@ async function loadCourses() {
   errorArea.classList.add("hidden");
 
   try {
-    let res = await window.api.get("/api/courses").catch(async () => {
-      return await window.api.get("/api/teacher/courses");
+    let res = await window.api.get("/api/teacher/courses").catch(async () => {
+      return await window.api.get("/api/courses");
     });
 
     teacherCourses = Array.isArray(res) ? res : (res.courses || []);

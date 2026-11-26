@@ -27,17 +27,20 @@ public class AnnouncementService {
     private final CourseRepository courseRepository;
     private final UserRepository userRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final EnrollmentService enrollmentService;
     private final AuditLogService auditLogService;
 
     public AnnouncementService(AnnouncementRepository announcementRepository,
                                CourseRepository courseRepository,
                                UserRepository userRepository,
                                EnrollmentRepository enrollmentRepository,
+                               EnrollmentService enrollmentService,
                                AuditLogService auditLogService) {
         this.announcementRepository = announcementRepository;
         this.courseRepository = courseRepository;
         this.userRepository = userRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.enrollmentService = enrollmentService;
         this.auditLogService = auditLogService;
     }
 
@@ -116,7 +119,8 @@ public class AnnouncementService {
     }
 
     @Transactional(readOnly = true)
-    public List<AnnouncementResponse> getCourseAnnouncements(Long courseId) {
+    public List<AnnouncementResponse> getCourseAnnouncements(Long courseId, String userEmail) {
+        enrollmentService.checkStudentEnrollmentOrTeacherAdmin(courseId, userEmail);
         return announcementRepository.findByCourseIdOrderByCreatedAtDesc(courseId).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());

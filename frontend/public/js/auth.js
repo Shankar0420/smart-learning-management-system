@@ -102,9 +102,31 @@ function saveAuth(authResponse) {
   return true;
 }
 
+function clearAuthState() {
+  if (typeof window !== "undefined") {
+    if (window._backendHealthInterval) {
+      clearInterval(window._backendHealthInterval);
+      window._backendHealthInterval = null;
+    }
+    if (window._notificationPollInterval) {
+      clearInterval(window._notificationPollInterval);
+      window._notificationPollInterval = null;
+    }
+  }
+  localStorage.removeItem(AUTH_TOKEN_KEY);
+  localStorage.removeItem(AUTH_USER_KEY);
+  if (typeof sessionStorage !== "undefined") {
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    sessionStorage.removeItem(AUTH_USER_KEY);
+  }
+  if (typeof document !== "undefined") {
+    document.cookie = `${AUTH_TOKEN_KEY}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax`;
+  }
+}
+
 /**
- * Logs out user, calls backend POST /api/auth/logout if configured,
- * clears storage, and redirects to login page.
+ * Logs out user, calls backend POST /api/auth/logout with active Bearer token,
+ * clears all client auth storage/timers, and redirects to login page.
  */
 async function logout() {
   try {
@@ -112,11 +134,10 @@ async function logout() {
       await window.api.post("/api/auth/logout", {}).catch(() => {});
     }
   } catch (err) {
-    // Ignore network error during logout
+    // Proceed to clear client session even if token was already expired/revoked
   } finally {
-    localStorage.removeItem(AUTH_TOKEN_KEY);
-    localStorage.removeItem(AUTH_USER_KEY);
-    window.location.href = "/pages/login.html";
+    clearAuthState();
+    window.location.href = "/pages/login.html?loggedOut=true";
   }
 }
 
@@ -151,14 +172,18 @@ function requireRole(expectedRole) {
 }
 
 // Export to window
-window.auth = {
+const authExports = {
   getToken,
   getCurrentUser,
   isAuthenticated,
   hasRole,
   getRoleDashboard,
   saveAuth,
+  clearAuthState,
   logout,
   requireAuth,
   requireRole
 };
+if (typeof window !== "undefined") {
+  window.auth = authExports;
+}

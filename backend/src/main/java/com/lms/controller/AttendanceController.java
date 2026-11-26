@@ -37,14 +37,18 @@ public class AttendanceController {
 
     @GetMapping("/courses/{courseId}/sessions")
     @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN') or hasRole('STUDENT')")
-    public ResponseEntity<List<AttendanceSessionResponse>> getCourseSessions(@PathVariable Long courseId) {
-        return ResponseEntity.ok(attendanceService.getCourseSessions(courseId));
+    public ResponseEntity<List<AttendanceSessionResponse>> getCourseSessions(
+            @PathVariable Long courseId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(attendanceService.getCourseSessions(courseId, userDetails.getUsername()));
     }
 
     @GetMapping("/sessions/{sessionId}")
     @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
-    public ResponseEntity<AttendanceSessionResponse> getSession(@PathVariable Long sessionId) {
-        return ResponseEntity.ok(attendanceService.getSessionById(sessionId));
+    public ResponseEntity<AttendanceSessionResponse> getSession(
+            @PathVariable Long sessionId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(attendanceService.getSessionById(sessionId, userDetails.getUsername()));
     }
 
     @PutMapping("/sessions/{sessionId}/records/{studentId}")

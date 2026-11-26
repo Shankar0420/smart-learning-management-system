@@ -23,6 +23,7 @@ public class AnalyticsService {
     private final UserRepository userRepository;
     private final CourseRepository courseRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final AssignmentRepository assignmentRepository;
     private final AssignmentSubmissionRepository submissionRepository;
     private final QuizAttemptRepository quizAttemptRepository;
     private final StudyMaterialRepository studyMaterialRepository;
@@ -32,6 +33,7 @@ public class AnalyticsService {
     public AnalyticsService(UserRepository userRepository,
                             CourseRepository courseRepository,
                             EnrollmentRepository enrollmentRepository,
+                            AssignmentRepository assignmentRepository,
                             AssignmentSubmissionRepository submissionRepository,
                             QuizAttemptRepository quizAttemptRepository,
                             StudyMaterialRepository studyMaterialRepository,
@@ -40,6 +42,7 @@ public class AnalyticsService {
         this.userRepository = userRepository;
         this.courseRepository = courseRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.assignmentRepository = assignmentRepository;
         this.submissionRepository = submissionRepository;
         this.quizAttemptRepository = quizAttemptRepository;
         this.studyMaterialRepository = studyMaterialRepository;
@@ -56,6 +59,12 @@ public class AnalyticsService {
 
         StudentAttendanceSummaryResponse attSummary = attendanceService.getStudentAttendanceSummary(studentEmail);
         double attPct = attSummary.getOverallPercentage();
+        Map<Long, Double> courseAttMap = new HashMap<>();
+        if (attSummary.getCourseBreakdown() != null) {
+            for (StudentAttendanceSummaryResponse.CourseAttendanceItem item : attSummary.getCourseBreakdown()) {
+                courseAttMap.put(item.getCourseId(), item.getPercentage());
+            }
+        }
 
         List<QuizAttempt> quizAttempts = quizAttemptRepository.findByStudentId(student.getId());
         int quizCount = quizAttempts.size();
@@ -67,7 +76,8 @@ public class AnalyticsService {
             avgQuizScore = Math.round((totalPct / quizCount) * 10.0) / 10.0;
         }
 
-        int submittedAssignments = submissionRepository.findByStudentId(student.getId()).size();
+        List<com.lms.entity.AssignmentSubmission> allSubmissions = submissionRepository.findByStudentId(student.getId());
+        int submittedAssignments = allSubmissions.size();
 
         int completedCourses = 0;
         List<Map<String, Object>> breakdown = new ArrayList<>();
@@ -77,11 +87,32 @@ public class AnalyticsService {
             CourseProgressResponse prog = progressService.getCourseProgress(c.getId(), student.getEmail());
             if (prog.getProgressPercentage() >= 100) completedCourses++;
 
+            double cAtt = courseAttMap.getOrDefault(c.getId(), 100.0);
+            int cTotalAssignments = assignmentRepository.findByCourseId(c.getId()).size();
+            long cCompletedAssignments = allSubmissions.stream()
+                    .filter(s -> s.getAssignment().getCourse().getId().equals(c.getId()))
+                    .count();
+            List<QuizAttempt> cAttempts = quizAttempts.stream()
+                    .filter(qa -> qa.getQuiz().getCourse().getId().equals(c.getId()))
+                    .toList();
+            double cQuizAvg = cAttempts.isEmpty() ? 0.0 : cAttempts.stream()
+                    .mapToDouble(a -> a.getTotalMarks() > 0 ? ((double) a.getScore() / a.getTotalMarks()) * 100.0 : 0.0)
+                    .average().orElse(0.0);
+            String estGrade = (cQuizAvg >= 90 ? "O" : cQuizAvg >= 80 ? "A+" : cQuizAvg >= 70 ? "A" : cQuizAvg >= 60 ? "B+" : "B");
+
             Map<String, Object> cMap = new HashMap<>();
             cMap.put("courseId", c.getId());
             cMap.put("title", c.getTitle());
+            cMap.put("courseTitle", c.getTitle());
             cMap.put("code", "CSE-" + c.getId());
             cMap.put("progress", prog.getProgressPercentage());
+            cMap.put("courseProgressPercentage", prog.getProgressPercentage());
+            cMap.put("attendancePercentage", cAtt);
+            cMap.put("attendanceStatus", cAtt >= 75.0 ? "ELIGIBLE" : "LOW_ATTENDANCE");
+            cMap.put("completedAssignments", cCompletedAssignments);
+            cMap.put("totalAssignments", cTotalAssignments);
+            cMap.put("quizAverage", Math.round(cQuizAvg * 10.0) / 10.0);
+            cMap.put("estimatedGrade", estGrade);
             cMap.put("teacherName", c.getTeacher() != null ? c.getTeacher().getName() : "Faculty");
             breakdown.add(cMap);
         }

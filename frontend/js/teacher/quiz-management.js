@@ -20,8 +20,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   courseId = params.get("courseId") || params.get("id");
 
   if (!courseId) {
-    window.location.href = "/teacher/courses.html";
-    return;
+    const myCourses = await window.api.get("/api/teacher/courses").catch(() => []);
+    if (Array.isArray(myCourses) && myCourses.length > 0) {
+      courseId = myCourses[0].id;
+    } else {
+      window.location.href = "/teacher/courses.html";
+      return;
+    }
   }
 
   document.getElementById("back-to-curriculum").href = `/teacher/course-details.html?id=${courseId}`;
@@ -36,10 +41,13 @@ async function loadQuizzes() {
   errorArea.classList.add("hidden");
 
   try {
-    const course = await window.api.get(`/api/courses/${courseId}`);
+    const [course, quizzes] = await Promise.all([
+      window.api.get(`/api/courses/${courseId}`),
+      window.api.get(`/api/courses/${courseId}/quizzes`)
+    ]);
     document.getElementById("quiz-page-course-title").innerText = `Quizzes · ${course.title || "Course"}`;
 
-    currentQuizzes = course.quizzes || [];
+    currentQuizzes = Array.isArray(quizzes) ? quizzes : [];
 
     if (currentQuizzes.length === 0) {
       window.common.renderEmptyState(
@@ -393,12 +401,16 @@ window.runAiQuizGeneration = async function() {
               </label>
             </div>
             <div style="margin-left: 1.5rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.4rem; font-size: 0.82rem;">
-              ${(q.options || []).map((opt, oIdx) => `
-                <div style="padding: 0.35rem 0.6rem; border-radius: 4px; border: 1px solid ${oIdx === q.correctOptionIndex ? "#86efac" : "#e2e8f0"}; background: ${oIdx === q.correctOptionIndex ? "#f0fdf4" : "#f8fafc"};">
-                  ${oIdx === q.correctOptionIndex ? '<strong style="color: #16a34a;">✓ </strong>' : '○ '}
-                  ${window.common.escapeHTML(opt)}
+              ${(q.options || []).map((opt, oIdx) => {
+                const optText = typeof opt === "string" ? opt : (opt.optionText || opt.text || "");
+                const isCorr = typeof opt === "object" ? Boolean(opt.correct ?? opt.isCorrect) : (oIdx === q.correctOptionIndex);
+                return `
+                <div style="padding: 0.35rem 0.6rem; border-radius: 4px; border: 1px solid ${isCorr ? "#86efac" : "#e2e8f0"}; background: ${isCorr ? "#f0fdf4" : "#f8fafc"};">
+                  ${isCorr ? '<strong style="color: #16a34a;">✓ </strong>' : '○ '}
+                  ${window.common.escapeHTML(optText)}
                 </div>
-              `).join("")}
+              `;
+              }).join("")}
             </div>
             ${q.explanation ? `
               <div style="margin-left: 1.5rem; margin-top: 0.4rem; font-size: 0.75rem; color: #64748b;">
@@ -456,12 +468,16 @@ window.importAiQuestionsToQuiz = async function() {
       const editedTextInput = document.querySelector(`.ai-q-text[data-qidx="${qIdx}"]`);
       const qText = editedTextInput ? editedTextInput.value.trim() : originalQ.questionText;
 
-      const formattedOptions = (originalQ.options || []).map((optText, oIdx) => ({
-        optionText: optText,
-        text: optText,
-        isCorrect: oIdx === originalQ.correctOptionIndex,
-        correct: oIdx === originalQ.correctOptionIndex
-      }));
+      const formattedOptions = (originalQ.options || []).map((optItem, oIdx) => {
+        const optText = typeof optItem === "string" ? optItem : (optItem.optionText || optItem.text || "");
+        const isCorr = typeof optItem === "object" ? Boolean(optItem.correct ?? optItem.isCorrect) : (oIdx === originalQ.correctOptionIndex);
+        return {
+          optionText: optText,
+          text: optText,
+          isCorrect: isCorr,
+          correct: isCorr
+        };
+      });
 
       await window.api.post(`/api/quizzes/${quizId}/questions`, {
         questionText: qText,

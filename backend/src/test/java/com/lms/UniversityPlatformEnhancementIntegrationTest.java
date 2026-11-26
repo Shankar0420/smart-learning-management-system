@@ -51,9 +51,9 @@ public class UniversityPlatformEnhancementIntegrationTest {
     void setUp() {
         String uid = UUID.randomUUID().toString().substring(0, 8);
 
-        User admin = userRepository.save(new User("Test Admin", "admin." + uid + "@lms.com", passwordEncoder.encode("admin123"), Role.ADMIN));
-        User teacher = userRepository.save(new User("Test Teacher", "teacher." + uid + "@lms.com", passwordEncoder.encode("teacher123"), Role.TEACHER));
-        User student = userRepository.save(new User("Test Student", "student." + uid + "@lms.com", passwordEncoder.encode("student123"), Role.STUDENT));
+        User admin = userRepository.save(new User("Test Admin", "admin." + uid + "@lms.com", passwordEncoder.encode("TestSeedAdmin!99"), Role.ADMIN));
+        User teacher = userRepository.save(new User("Test Teacher", "teacher." + uid + "@lms.com", passwordEncoder.encode("TestSeedTeacher!99"), Role.TEACHER));
+        User student = userRepository.save(new User("Test Student", "student." + uid + "@lms.com", passwordEncoder.encode("TestSeedStudent!99"), Role.STUDENT));
 
         adminToken = "Bearer " + jwtUtils.generateToken(admin.getEmail(), admin.getRole().name());
         teacherToken = "Bearer " + jwtUtils.generateToken(teacher.getEmail(), teacher.getRole().name());

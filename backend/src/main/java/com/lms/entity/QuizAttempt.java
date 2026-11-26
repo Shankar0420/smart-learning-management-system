@@ -7,7 +7,9 @@ import java.time.LocalDateTime;
  * QuizAttempt entity storing a student's quiz submission and score.
  */
 @Entity
-@Table(name = "quiz_attempts")
+@Table(name = "quiz_attempts", uniqueConstraints = {
+    @UniqueConstraint(name = "uk_quiz_student", columnNames = {"quiz_id", "student_id"})
+})
 public class QuizAttempt {
 
     @Id

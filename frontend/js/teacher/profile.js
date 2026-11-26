@@ -19,7 +19,7 @@ async function loadFacultyProfile() {
   let user = window.auth.getCurrentUser();
 
   try {
-    const remote = await window.api.get(`/api/faculty/${user.id}`).catch(async () => {
+    const remote = await window.api.get("/api/faculty/me").catch(async () => {
       return await window.api.get("/api/users/me");
     });
 
@@ -78,7 +78,7 @@ async function loadFacultyDocuments() {
   if (!user || !user.id) return;
 
   try {
-    const docs = await window.api.get(`/api/faculty/${user.id}/documents`);
+    const docs = await window.api.get("/api/faculty/documents");
     facultyDocs = Array.isArray(docs) ? docs : [];
 
     if (facultyDocs.length === 0) {
@@ -178,7 +178,7 @@ function setupProfileForms() {
       btn.disabled = true;
 
       try {
-        await window.api.put(`/api/faculty/${user.id}/profile`, {
+        await window.api.put("/api/faculty/me/profile", {
           name,
           phone,
           designation,
@@ -225,7 +225,7 @@ function setupProfileForms() {
         if (desc) formData.append("description", desc);
         formData.append("file", fileInput.files[0]);
 
-        await window.api.post(`/api/faculty/${user.id}/documents`, formData);
+        await window.api.post("/api/faculty/documents", formData);
         window.common.showToast("Document uploaded successfully!", "success");
         window.common.closeModal("upload-doc-modal");
         docForm.reset();
@@ -259,50 +259,67 @@ window.openUploadDocModal = function() {
   window.common.openModal("upload-doc-modal");
 };
 
-window.downloadFacultyDoc = function(docId) {
-  const user = window.auth.getCurrentUser();
-  const baseUrl = window.APP_CONFIG.getApiBaseUrl();
-  window.open(`${baseUrl}/api/faculty/${user.id}/documents/${docId}/download`, "_blank");
+let activeFacultyDocBlobUrl = null;
+
+window.downloadFacultyDoc = async function(docId) {
+  const doc = facultyDocs.find(d => d.id === docId);
+  const filename = doc?.originalFileName || doc?.fileName || "faculty-document";
+  try {
+    window.common.showToast("Downloading document...", "info");
+    await window.api.download(`/api/faculty/documents/${docId}/download`, filename);
+  } catch (err) {
+    window.common.showToast(err.message || "Failed to download document", "error");
+  }
 };
 
-window.previewFacultyDoc = function(docId) {
-  const user = window.auth.getCurrentUser();
+window.previewFacultyDoc = async function(docId) {
   const doc = facultyDocs.find(d => d.id === docId);
   const title = doc ? doc.title : "Document Preview";
   const ext = (doc?.fileName || doc?.fileUrl || "pdf").split(".").pop().toLowerCase();
-  const baseUrl = window.APP_CONFIG.getApiBaseUrl();
+
+  if (activeFacultyDocBlobUrl) {
+    window.URL.revokeObjectURL(activeFacultyDocBlobUrl);
+    activeFacultyDocBlobUrl = null;
+  }
 
   const titleEl = document.getElementById("doc-preview-title");
   const bodyEl = document.getElementById("doc-preview-body");
   if (titleEl) titleEl.innerText = title;
 
-  const previewUrl = `${baseUrl}/api/faculty/${user.id}/documents/${docId}/preview`;
-
-  if (ext === "pdf") {
-    bodyEl.innerHTML = `<iframe src="${previewUrl}" style="width: 100%; height: 100%; border: none;"></iframe>`;
-  } else if (["jpg", "jpeg", "png", "webp"].includes(ext)) {
-    bodyEl.innerHTML = `<div style="display:flex; justify-content:center; align-items:center; height:100%;"><img src="${previewUrl}" style="max-width:100%; max-height:100%; object-fit:contain;"/></div>`;
-  } else {
-    bodyEl.innerHTML = `
-      <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: white; gap: 1rem; padding: 2rem; text-align: center;">
-        <div style="font-size: 3rem;">📄</div>
-        <h3>${window.common.escapeHTML(title)}</h3>
-        <p style="color: #cbd5e1; max-width: 480px; font-size: 0.9rem;">
-          Document format: ${ext.toUpperCase()}. Download the file to view its full contents.
-        </p>
-        <button class="btn btn-primary" onclick="window.downloadFacultyDoc(${docId})">⬇️ Download File</button>
-      </div>
-    `;
+  if (ext === "pdf" || ["jpg", "jpeg", "png", "webp"].includes(ext)) {
+    bodyEl.innerHTML = `<div class="loading-container" style="color:white;"><div class="spinner-primary"></div><p>Loading authenticated document preview...</p></div>`;
+    window.common.openModal("doc-preview-modal");
+    try {
+      activeFacultyDocBlobUrl = await window.api.fetchBlobUrl(`/api/faculty/documents/${docId}/preview`);
+      if (ext === "pdf") {
+        bodyEl.innerHTML = `<iframe src="${activeFacultyDocBlobUrl}" style="width: 100%; height: 100%; border: none;"></iframe>`;
+      } else {
+        bodyEl.innerHTML = `<div style="display:flex; justify-content:center; align-items:center; height:100%;"><img src="${activeFacultyDocBlobUrl}" style="max-width:100%; max-height:100%; object-fit:contain;"/></div>`;
+      }
+    } catch (err) {
+      bodyEl.innerHTML = `<div style="padding:2rem; color:#fca5a5; text-align:center;">${window.common.escapeHTML(err.message || "Preview unavailable.")}</div>`;
+    }
+    return;
   }
+
+  bodyEl.innerHTML = `
+    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: white; gap: 1rem; padding: 2rem; text-align: center;">
+      <div style="font-size: 3rem;">📄</div>
+      <h3>${window.common.escapeHTML(title)}</h3>
+      <p style="color: #cbd5e1; max-width: 480px; font-size: 0.9rem;">
+        Document format: ${ext.toUpperCase()}. Download the file to view its full contents.
+      </p>
+      <button class="btn btn-primary" onclick="window.downloadFacultyDoc(${docId})">⬇️ Download File</button>
+    </div>
+  `;
 
   window.common.openModal("doc-preview-modal");
 };
 
 window.deleteFacultyDoc = function(docId, title) {
-  const user = window.auth.getCurrentUser();
   window.common.confirmAction(`Are you sure you want to delete "${title}"?`, async () => {
     try {
-      await window.api.delete(`/api/faculty/${user.id}/documents/${docId}`);
+      await window.api.delete(`/api/faculty/documents/${docId}`);
       window.common.showToast("Faculty document deleted successfully!", "success");
       await loadFacultyDocuments();
     } catch (err) {

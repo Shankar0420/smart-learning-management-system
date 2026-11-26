@@ -1,6 +1,8 @@
 package com.lms.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.LocalDateTime;
 
 @Entity
@@ -22,6 +24,7 @@ public class AttendanceRecord {
     private User student;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
     private AttendanceStatus status = AttendanceStatus.PRESENT;
 

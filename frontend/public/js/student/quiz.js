@@ -203,7 +203,7 @@ async function loadQuizAttempts() {
                   <td><strong>Attempt ${list.length - idx}</strong></td>
                   <td><span class="badge badge-success">${score} / ${max}</span></td>
                   <td class="tabular-nums">${pct}%</td>
-                  <td class="text-muted">${window.common.formatDate(att.attemptDate || att.createdAt || att.date)}</td>
+                  <td class="text-muted">${window.common.formatDate(att.attemptedAt || att.attemptDate || att.createdAt || att.date)}</td>
                 </tr>
               `;
             }).join("")}
@@ -211,6 +211,27 @@ async function loadQuizAttempts() {
         </table>
       </div>
     `;
+
+    // Prevent duplicate attempt re-submission in UI
+    if (list.length > 0) {
+      const latest = list[0];
+      const latestScore = latest.score ?? latest.marksObtained ?? 0;
+      const latestTotal = latest.totalMarks ?? latest.maxMarks ?? 100;
+      const submitBtn = document.getElementById("quiz-submit-btn");
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = "Already Submitted";
+      }
+      const resultScore = document.getElementById("result-score-display");
+      const resultContainer = document.getElementById("quiz-result-container");
+      const mainCard = document.getElementById("quiz-main-card");
+      if (resultScore && resultContainer && mainCard) {
+        resultScore.innerText = `${latestScore} / ${latestTotal}`;
+        document.getElementById("result-feedback").innerText = "Your official quiz attempt has already been recorded.";
+        resultContainer.classList.remove("hidden");
+        mainCard.classList.add("hidden");
+      }
+    }
   } catch (err) {
     console.warn("Could not load previous attempts:", err);
     window.common.renderEmptyState(container, "No Attempts History", "Attempts data is currently unavailable.");

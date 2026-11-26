@@ -568,7 +568,9 @@ async function fetchUnreadNotificationsCount() {
 
   try {
     const res = await window.api.get("/api/notifications/unread-count");
-    const count = (res && typeof res.count === "number") ? res.count : 0;
+    const count = (res && typeof res.unreadCount === "number")
+      ? res.unreadCount
+      : ((res && typeof res.count === "number") ? res.count : 0);
     const badge = document.getElementById("notification-badge-count");
     if (badge) {
       if (count > 0) {
@@ -594,13 +596,16 @@ async function loadNotificationsList() {
       return;
     }
 
-    listContainer.innerHTML = items.slice(0, 15).map(n => `
-      <div class="notification-menu-item ${n.isRead ? "read" : "unread"}" onclick="window.common.handleNotificationClick(${n.id}, '${escapeHTML(n.link || "")}')">
+    listContainer.innerHTML = items.slice(0, 15).map(n => {
+      const readFlag = n.readStatus ?? n.isRead;
+      return `
+      <div class="notification-menu-item ${readFlag ? "read" : "unread"}" onclick="window.common.handleNotificationClick(${n.id}, '${escapeHTML(n.link || "")}')">
         <div class="notification-menu-item-title">${escapeHTML(n.title)}</div>
         <div class="notification-menu-item-msg">${escapeHTML(n.message)}</div>
         <div class="notification-menu-item-time">${formatDate(n.createdAt)}</div>
       </div>
-    `).join("");
+    `;
+    }).join("");
   } catch (err) {
     listContainer.innerHTML = `<div style="padding: 1rem; text-align: center; color: #ef4444; font-size: 0.8rem;">Failed to load notifications</div>`;
   }
@@ -639,7 +644,7 @@ async function handleNotificationClick(id, link) {
 
 async function markAllNotificationsRead() {
   try {
-    await window.api.post("/api/notifications/read-all", {});
+    await window.api.put("/api/notifications/read-all", {});
     showToast("All notifications marked as read", "success");
     await fetchUnreadNotificationsCount();
     await loadNotificationsList();

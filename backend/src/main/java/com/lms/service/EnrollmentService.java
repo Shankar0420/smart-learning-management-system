@@ -109,6 +109,20 @@ public class EnrollmentService {
         throw new ForbiddenException("You must be enrolled in this course to access its content");
     }
 
+    public User requireCourseTeacherOrAdmin(Course course, String userEmail) {
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        if (user.getRole() == Role.ADMIN) {
+            return user;
+        }
+        if (user.getRole() == Role.TEACHER
+                && course.getTeacher() != null
+                && course.getTeacher().getId().equals(user.getId())) {
+            return user;
+        }
+        throw new ForbiddenException("Only the owning course teacher or an administrator can manage this course resource");
+    }
+
     public EnrollmentResponse mapToResponse(Enrollment enrollment) {
         return new EnrollmentResponse(
                 enrollment.getId(),

@@ -3,6 +3,7 @@ package com.lms.security;
 import com.lms.entity.ApprovalStatus;
 import com.lms.entity.User;
 import com.lms.repository.UserRepository;
+import com.lms.service.TokenRevocationService;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -15,9 +16,12 @@ import java.util.Collections;
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
+    private final TokenRevocationService tokenRevocationService;
 
-    public CustomUserDetailsService(UserRepository userRepository) {
+    public CustomUserDetailsService(UserRepository userRepository,
+                                    TokenRevocationService tokenRevocationService) {
         this.userRepository = userRepository;
+        this.tokenRevocationService = tokenRevocationService;
     }
 
     @Override
@@ -37,14 +41,22 @@ public class CustomUserDetailsService implements UserDetailsService {
     }
 
     /**
-     * Checks if a token is revoked by verifying active status, approval status,
-     * and matching token version against the persistent user record.
+     * Checks if a token is revoked by verifying both persistent server-side token revocation
+     * (JTI / token hash) and user account active/approved status and token version.
      */
     public boolean isTokenRevoked(String email, Integer tokenVersion) {
+        return isTokenRevoked(email, tokenVersion, null, null);
+    }
+
+    public boolean isTokenRevoked(String email, Integer tokenVersion, String tokenId, String rawToken) {
+        if ((tokenId != null || rawToken != null) && tokenRevocationService.isTokenRevoked(tokenId, rawToken)) {
+            return true;
+        }
         return userRepository.findByEmail(email)
                 .map(user -> !user.isActive()
                         || user.getApprovalStatus() != ApprovalStatus.APPROVED
-                        || (tokenVersion != null && tokenVersion != user.getTokenVersion()))
+                        || tokenVersion == null
+                        || tokenVersion != user.getTokenVersion())
                 .orElse(true);
     }
 }

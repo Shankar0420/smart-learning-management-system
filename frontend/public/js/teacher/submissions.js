@@ -101,10 +101,10 @@ async function loadSubmissions(targetAssignmentId) {
           <tbody>
             ${currentSubmissions.map(sub => {
               const studentName = sub.studentName || sub.student?.name || sub.user?.name || "Student";
-              const content = sub.content || sub.submissionText || "-";
-              const marks = sub.marks ?? sub.marksObtained;
+              const content = sub.answerText || sub.content || sub.submissionText || "-";
+              const marks = sub.marksObtained ?? sub.marks;
               const max = sub.maxMarks || 100;
-              const isGraded = marks !== undefined && marks !== null;
+              const isGraded = Boolean(sub.graded) || (marks !== undefined && marks !== null);
 
               return `
                 <tr>
@@ -150,7 +150,7 @@ async function loadSubmissions(targetAssignmentId) {
 window.openGradeModal = function(sub) {
   activeSubmission = sub;
   const studentName = sub.studentName || sub.student?.name || sub.user?.name || "Student";
-  const content = sub.content || sub.submissionText || "No written text.";
+  const content = sub.answerText || sub.content || sub.submissionText || "No written text.";
   currentMaxMarks = sub.maxMarks || 100;
 
   document.getElementById("grade-modal-student").innerText = studentName;
@@ -210,7 +210,7 @@ function setupGradingForm() {
 
     try {
       await window.api.post(`/api/assignments/submissions/${activeSubmission.id}/grade`, {
-        marks,
+        marksObtained: marks,
         feedback
       });
 

@@ -1,5 +1,6 @@
 package com.lms.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -11,6 +12,12 @@ public class QuizResponse {
     private Long courseId;
     private int totalMarks;
     private boolean active;
+    private boolean published;
+    private int timeLimitMinutes;
+    private LocalDateTime startTime;
+    private LocalDateTime endTime;
+    private BigDecimal negativeMarking;
+    private String semester;
     private List<QuizQuestionResponse> questions;
     private LocalDateTime createdAt;
 
@@ -33,6 +40,24 @@ public class QuizResponse {
 
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+
+    public boolean isPublished() { return published; }
+    public void setPublished(boolean published) { this.published = published; }
+
+    public int getTimeLimitMinutes() { return timeLimitMinutes; }
+    public void setTimeLimitMinutes(int timeLimitMinutes) { this.timeLimitMinutes = timeLimitMinutes; }
+
+    public LocalDateTime getStartTime() { return startTime; }
+    public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
+
+    public LocalDateTime getEndTime() { return endTime; }
+    public void setEndTime(LocalDateTime endTime) { this.endTime = endTime; }
+
+    public BigDecimal getNegativeMarking() { return negativeMarking; }
+    public void setNegativeMarking(BigDecimal negativeMarking) { this.negativeMarking = negativeMarking; }
+
+    public String getSemester() { return semester; }
+    public void setSemester(String semester) { this.semester = semester; }
 
     public List<QuizQuestionResponse> getQuestions() { return questions; }
     public void setQuestions(List<QuizQuestionResponse> questions) { this.questions = questions; }

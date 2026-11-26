@@ -197,6 +197,11 @@ public class StudyMaterialService {
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
 
+        enrollmentService.checkStudentEnrollmentOrTeacherAdmin(material.getCourse().getId(), userEmail);
+        if (user.getRole() == Role.STUDENT && !material.isPublished()) {
+            throw new ForbiddenException("This study material is not currently published");
+        }
+
         if (bookmarkRepository.existsByUserIdAndMaterialId(user.getId(), materialId)) {
             bookmarkRepository.deleteByUserIdAndMaterialId(user.getId(), materialId);
             return false;
@@ -213,7 +218,10 @@ public class StudyMaterialService {
 
         List<StudyMaterialBookmark> bookmarks = bookmarkRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
         return bookmarks.stream()
-                .map(b -> mapToResponse(b.getMaterial(), user.getId()))
+                .map(StudyMaterialBookmark::getMaterial)
+                .filter(m -> user.getRole() != Role.STUDENT
+                        || (m.isPublished() && enrollmentService.isStudentEnrolled(user.getId(), m.getCourse().getId())))
+                .map(m -> mapToResponse(m, user.getId()))
                 .collect(Collectors.toList());
     }
 
@@ -262,7 +270,11 @@ public class StudyMaterialService {
         // Enforce student enrollment or teacher/admin access
         enrollmentService.checkStudentEnrollmentOrTeacherAdmin(courseId, userEmail);
 
-        return studyMaterialRepository.findByCourseIdOrderByCreatedAtDesc(courseId).stream()
+        List<StudyMaterial> materials = (user.getRole() == Role.STUDENT)
+                ? studyMaterialRepository.findByCourseIdAndPublishedTrueOrderByCreatedAtDesc(courseId)
+                : studyMaterialRepository.findByCourseIdOrderByCreatedAtDesc(courseId);
+
+        return materials.stream()
                 .map(m -> mapToResponse(m, user.getId()))
                 .collect(Collectors.toList());
     }
@@ -281,6 +293,11 @@ public class StudyMaterialService {
                 .orElseThrow(() -> new ResourceNotFoundException("Study material not found with id: " + materialId));
 
         enrollmentService.checkStudentEnrollmentOrTeacherAdmin(material.getCourse().getId(), userEmail);
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        if (user.getRole() == Role.STUDENT && !material.isPublished()) {
+            throw new ForbiddenException("This study material is not currently published");
+        }
         return material;
     }
 

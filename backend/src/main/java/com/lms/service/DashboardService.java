@@ -78,7 +78,7 @@ public class DashboardService {
                 .map(e -> e.getCourse().getId())
                 .collect(Collectors.toList());
 
-        long availableMaterialsCount = enrolledCourseIds.isEmpty() ? 0 : studyMaterialRepository.countByCourseIdIn(enrolledCourseIds);
+        long availableMaterialsCount = enrolledCourseIds.isEmpty() ? 0 : studyMaterialRepository.countByCourseIdInAndPublishedTrue(enrolledCourseIds);
 
         long publishedQuizzesCount = enrolledCourseIds.isEmpty() ? 0 : quizRepository.findAll().stream()
                 .filter(q -> enrolledCourseIds.contains(q.getCourse().getId()) && q.isActive())
@@ -161,10 +161,10 @@ public class DashboardService {
                 .collect(Collectors.toList());
         response.setRecentQuizScores(recentScores);
 
-        // Recent study materials
+        // Recent study materials (published only)
         if (!enrolledCourseIds.isEmpty()) {
             List<StudentDashboardResponse.RecentMaterialItem> recentMats = studyMaterialRepository.findAll().stream()
-                    .filter(m -> enrolledCourseIds.contains(m.getCourse().getId()))
+                    .filter(m -> m.isPublished() && enrolledCourseIds.contains(m.getCourse().getId()))
                     .sorted((m1, m2) -> m2.getCreatedAt().compareTo(m1.getCreatedAt()))
                     .limit(5)
                     .map(m -> new StudentDashboardResponse.RecentMaterialItem(

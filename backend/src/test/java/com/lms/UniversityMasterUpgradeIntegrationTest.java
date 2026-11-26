@@ -82,13 +82,13 @@ public class UniversityMasterUpgradeIntegrationTest {
     void setUp() {
         String uid = UUID.randomUUID().toString().substring(0, 8);
 
-        admin = userRepository.save(new User("Admin " + uid, "admin." + uid + "@galgotias.edu", passwordEncoder.encode("admin123"), Role.ADMIN));
+        admin = userRepository.save(new User("Admin " + uid, "admin." + uid + "@galgotias.edu", passwordEncoder.encode("TestSeedAdmin!99"), Role.ADMIN));
 
-        teacher = new User("Dr. Sharma " + uid, "sharma." + uid + "@galgotias.edu", passwordEncoder.encode("pass123"), Role.TEACHER, "EMP" + uid, ApprovalStatus.APPROVED);
+        teacher = new User("Dr. Sharma " + uid, "sharma." + uid + "@galgotias.edu", passwordEncoder.encode("TestSeedTeacher!99"), Role.TEACHER, "EMP" + uid, ApprovalStatus.APPROVED);
         teacher.setDepartment("Computer Science");
         teacher = userRepository.save(teacher);
 
-        student = new User("Aarav Patel " + uid, "aarav." + uid + "@galgotias.edu", passwordEncoder.encode("pass123"), Role.STUDENT);
+        student = new User("Aarav Patel " + uid, "aarav." + uid + "@galgotias.edu", passwordEncoder.encode("TestSeedStudent!99"), Role.STUDENT);
         student.setEnrollmentNumber("GU" + uid);
         student = userRepository.save(student);
 

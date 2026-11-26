@@ -26,6 +26,15 @@ public class Phase4ProfessionalUiAndHealthIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @org.springframework.beans.factory.annotation.Value("${app.seed.admin-password}")
+    private String adminPassword;
+
+    @org.springframework.beans.factory.annotation.Value("${app.seed.teacher-password}")
+    private String teacherPassword;
+
+    @org.springframework.beans.factory.annotation.Value("${app.seed.student-password}")
+    private String studentPassword;
+
     private String loginAndGetToken(String email, String password) throws Exception {
         LoginRequest req = new LoginRequest();
         req.setEmail(email);
@@ -54,7 +63,7 @@ public class Phase4ProfessionalUiAndHealthIntegrationTest {
 
     @Test
     public void testAdminDashboardContainsActiveAndInactiveAccountsMetrics() throws Exception {
-        String adminToken = loginAndGetToken("admin@lms.com", "admin123");
+        String adminToken = loginAndGetToken("admin@lms.com", adminPassword);
 
         mockMvc.perform(get("/api/admin/dashboard")
                         .header("Authorization", "Bearer " + adminToken))
@@ -69,7 +78,7 @@ public class Phase4ProfessionalUiAndHealthIntegrationTest {
 
     @Test
     public void testTeacherDashboardContainsMaterialsQuizzesAndAssignmentsMetrics() throws Exception {
-        String teacherToken = loginAndGetToken("teacher@lms.com", "teacher123");
+        String teacherToken = loginAndGetToken("teacher@lms.com", teacherPassword);
 
         mockMvc.perform(get("/api/teacher/dashboard")
                         .header("Authorization", "Bearer " + teacherToken))
@@ -84,7 +93,7 @@ public class Phase4ProfessionalUiAndHealthIntegrationTest {
 
     @Test
     public void testStudentDashboardContainsAllRequiredMetricsAndProfessionalId() throws Exception {
-        String studentToken = loginAndGetToken("student1@lms.com", "student123");
+        String studentToken = loginAndGetToken("student1@lms.com", studentPassword);
 
         mockMvc.perform(get("/api/student/dashboard")
                         .header("Authorization", "Bearer " + studentToken))

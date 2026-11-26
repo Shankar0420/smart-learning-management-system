@@ -104,13 +104,16 @@ class ApiService {
         throw new Error(message || "Invalid request. Please verify the submitted data.");
       case 401:
         // Unauthorized
-        if (!window.location.pathname.includes("login.html") && !window.location.pathname.includes("register.html")) {
-          // Token expired or invalid
-          localStorage.removeItem("lms_token");
-          localStorage.removeItem("lms_user");
+        if (!window.location.pathname.includes("login.html") && !window.location.pathname.includes("register")) {
+          if (window.auth && typeof window.auth.clearAuthState === "function") {
+            window.auth.clearAuthState();
+          } else {
+            localStorage.removeItem("lms_token");
+            localStorage.removeItem("lms_user");
+          }
           window.location.href = "/pages/login.html?expired=true";
         }
-        throw new Error(message || "Invalid email or password. Please try again.");
+        throw new Error(message || "Invalid or expired session. Please sign in again.");
       case 403:
         throw new Error("Access denied. You are not authorized to perform this action.");
       case 404:
@@ -149,6 +152,16 @@ class ApiService {
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
     const res = await fetch(url, { headers });
+    if (res.status === 401) {
+      if (window.auth && typeof window.auth.clearAuthState === "function") {
+        window.auth.clearAuthState();
+      } else {
+        localStorage.removeItem("lms_token");
+        localStorage.removeItem("lms_user");
+      }
+      window.location.href = "/pages/login.html?expired=true";
+      throw new Error("Session expired. Please sign in again.");
+    }
     if (!res.ok) {
       let errMsg = "Failed to download file";
       try {
@@ -174,6 +187,37 @@ class ApiService {
     a.click();
     document.body.removeChild(a);
     window.URL.revokeObjectURL(blobUrl);
+  }
+
+  async fetchBlobUrl(endpoint) {
+    const baseUrl = window.APP_CONFIG.getApiBaseUrl();
+    const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+    const url = `${baseUrl}${cleanEndpoint}`;
+    const token = this.getToken();
+    const headers = {};
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    const res = await fetch(url, { headers });
+    if (res.status === 401) {
+      if (window.auth && typeof window.auth.clearAuthState === "function") {
+        window.auth.clearAuthState();
+      } else {
+        localStorage.removeItem("lms_token");
+        localStorage.removeItem("lms_user");
+      }
+      window.location.href = "/pages/login.html?expired=true";
+      throw new Error("Session expired. Please sign in again.");
+    }
+    if (!res.ok) {
+      let errMsg = "Failed to load file preview";
+      try {
+        const errObj = await res.json();
+        errMsg = errObj.message || errMsg;
+      } catch (e) {}
+      throw new Error(errMsg);
+    }
+    const blob = await res.blob();
+    return window.URL.createObjectURL(blob);
   }
 }
 

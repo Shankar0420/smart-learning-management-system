@@ -3,6 +3,7 @@ package com.lms.controller;
 import com.lms.dto.MessageResponse;
 import com.lms.dto.StudyMaterialResponse;
 import com.lms.entity.StudyMaterial;
+import com.lms.service.FileStorageService;
 import com.lms.service.StudyMaterialService;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -23,9 +24,11 @@ import java.util.Map;
 public class StudyMaterialController {
 
     private final StudyMaterialService studyMaterialService;
+    private final FileStorageService fileStorageService;
 
-    public StudyMaterialController(StudyMaterialService studyMaterialService) {
+    public StudyMaterialController(StudyMaterialService studyMaterialService, FileStorageService fileStorageService) {
         this.studyMaterialService = studyMaterialService;
+        this.fileStorageService = fileStorageService;
     }
 
     @PostMapping(value = "/courses/{courseId}/materials", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -118,15 +121,14 @@ public class StudyMaterialController {
         StudyMaterial material = studyMaterialService.getMaterialEntity(id, userDetails.getUsername());
         Resource resource = studyMaterialService.previewMaterialFile(id, userDetails.getUsername());
 
-        String originalFilename = material.getOriginalFileName() != null ? material.getOriginalFileName() : "material";
-        String contentType = material.getContentType();
-        if (contentType == null || contentType.isBlank()) {
-            contentType = "application/pdf";
-        }
+        String safeFilename = fileStorageService.sanitizeDownloadFilename(material.getOriginalFileName());
+        String contentType = fileStorageService.resolveSafeMediaType(
+                material.getContentType(), material.getOriginalFileName(), "application/pdf");
 
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + originalFilename + "\"")
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + safeFilename + "\"")
                 .body(resource);
     }
 
@@ -137,15 +139,14 @@ public class StudyMaterialController {
         StudyMaterial material = studyMaterialService.getMaterialEntity(id, userDetails.getUsername());
         Resource resource = studyMaterialService.loadMaterialFile(id, userDetails.getUsername());
 
-        String originalFilename = material.getOriginalFileName() != null ? material.getOriginalFileName() : "material";
-        String contentType = material.getContentType();
-        if (contentType == null || contentType.isBlank()) {
-            contentType = "application/octet-stream";
-        }
+        String safeFilename = fileStorageService.sanitizeDownloadFilename(material.getOriginalFileName());
+        String contentType = fileStorageService.resolveSafeMediaType(
+                material.getContentType(), material.getOriginalFileName(), "application/octet-stream");
 
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + originalFilename + "\"")
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeFilename + "\"")
                 .body(resource);
     }
 

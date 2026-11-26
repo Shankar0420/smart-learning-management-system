@@ -9,7 +9,12 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Date;
+import java.util.UUID;
 
 @Component
 public class JwtUtils {
@@ -20,8 +25,12 @@ public class JwtUtils {
     @Value("${app.jwt.expiration-ms:86400000}")
     private long jwtExpirationMs;
 
+    @Value("${app.jwt.issuer:galgotias-lms}")
+    private String jwtIssuer;
+
     private SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        String effectiveSecret = jwtSecret != null ? jwtSecret.trim() : "";
+        return Keys.hmacShaKeyFor(effectiveSecret.getBytes(StandardCharsets.UTF_8));
     }
 
     public String generateToken(String email, String role) {
@@ -31,8 +40,11 @@ public class JwtUtils {
     public String generateToken(String email, String role, int tokenVersion) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
+        String tokenId = UUID.randomUUID().toString();
 
         return Jwts.builder()
+                .id(tokenId)
+                .issuer(jwtIssuer)
                 .subject(email)
                 .claim("role", role)
                 .claim("tokenVersion", tokenVersion)
@@ -42,41 +54,76 @@ public class JwtUtils {
                 .compact();
     }
 
-    public String getEmailFromToken(String token) {
-        Claims claims = Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-        return claims.getSubject();
-    }
-
-    public Integer getTokenVersionFromToken(String token) {
+    public Claims parseClaimsIfValid(String token) {
         try {
             Claims claims = Jwts.parser()
                     .verifyWith(getSigningKey())
+                    .requireIssuer(jwtIssuer)
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
-            Object v = claims.get("tokenVersion");
-            if (v instanceof Number) {
-                return ((Number) v).intValue();
+            if (claims.getSubject() == null || claims.getSubject().isBlank()
+                    || claims.getId() == null || claims.getId().isBlank()) {
+                return null;
             }
-            return null;
-        } catch (Exception e) {
+            return claims;
+        } catch (JwtException | IllegalArgumentException e) {
             return null;
         }
     }
 
+    public String getEmailFromToken(String token) {
+        Claims claims = parseClaimsIfValid(token);
+        if (claims == null) {
+            throw new JwtException("Invalid JWT token");
+        }
+        return claims.getSubject();
+    }
+
+    public String getTokenIdFromToken(String token) {
+        Claims claims = parseClaimsIfValid(token);
+        return claims != null ? claims.getId() : null;
+    }
+
+    public Integer getTokenVersionFromToken(String token) {
+        Claims claims = parseClaimsIfValid(token);
+        if (claims == null) {
+            return null;
+        }
+        Object v = claims.get("tokenVersion");
+        if (v instanceof Number) {
+            return ((Number) v).intValue();
+        }
+        return null;
+    }
+
+    public LocalDateTime getExpirationFromToken(String token) {
+        Claims claims = parseClaimsIfValid(token);
+        if (claims == null || claims.getExpiration() == null) {
+            return null;
+        }
+        return LocalDateTime.ofInstant(claims.getExpiration().toInstant(), ZoneId.systemDefault());
+    }
+
     public boolean validateToken(String token) {
+        return parseClaimsIfValid(token) != null;
+    }
+
+    public static String sha256Hex(String input) {
         try {
-            Jwts.parser()
-                    .verifyWith(getSigningKey())
-                    .build()
-                    .parseSignedClaims(token);
-            return true;
-        } catch (JwtException | IllegalArgumentException e) {
-            return false;
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(hash.length * 2);
+            for (byte b : hash) {
+                String h = Integer.toHexString(0xff & b);
+                if (h.length() == 1) {
+                    hex.append('0');
+                }
+                hex.append(h);
+            }
+            return hex.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 algorithm unavailable", e);
         }
     }
 }

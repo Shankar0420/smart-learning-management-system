@@ -26,10 +26,13 @@ public class TeacherRegistrationIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @org.springframework.beans.factory.annotation.Value("${app.seed.admin-password}")
+    private String adminPassword;
+
     private String getAdminToken() throws Exception {
         LoginRequest login = new LoginRequest();
         login.setEmail("admin@lms.com");
-        login.setPassword("admin123");
+        login.setPassword(adminPassword);
 
         MvcResult result = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

@@ -40,8 +40,10 @@ public class AnnouncementController {
     }
 
     @GetMapping("/course/{courseId}")
-    public ResponseEntity<List<AnnouncementResponse>> getCourseAnnouncements(@PathVariable Long courseId) {
-        return ResponseEntity.ok(announcementService.getCourseAnnouncements(courseId));
+    public ResponseEntity<List<AnnouncementResponse>> getCourseAnnouncements(
+            @PathVariable Long courseId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(announcementService.getCourseAnnouncements(courseId, userDetails.getUsername()));
     }
 
     @DeleteMapping("/{id}")

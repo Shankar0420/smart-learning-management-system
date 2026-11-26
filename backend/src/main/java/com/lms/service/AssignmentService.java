@@ -225,6 +225,9 @@ public class AssignmentService {
         AssignmentSubmission submission;
         if (existingOpt.isPresent()) {
             submission = existingOpt.get();
+            if (submission.isGraded()) {
+                throw new ForbiddenException("This assignment has already been graded and cannot be modified or resubmitted");
+            }
             if (answerText != null) submission.setAnswerText(answerText);
         } else {
             submission = new AssignmentSubmission();
@@ -317,11 +320,14 @@ public class AssignmentService {
             throw new BadRequestException("Assignment deadline has passed. Submissions are no longer accepted.");
         }
 
-        // Check if student has already submitted (update if allowed, or prevent duplicate)
+        // Check if student has already submitted (block overwriting graded submissions)
         Optional<AssignmentSubmission> existingOpt = submissionRepository.findByAssignmentIdAndStudentId(assignmentId, student.getId());
         AssignmentSubmission submission;
         if (existingOpt.isPresent()) {
             submission = existingOpt.get();
+            if (submission.isGraded()) {
+                throw new ForbiddenException("This assignment has already been graded and cannot be modified or resubmitted");
+            }
             submission.setAnswerText(request.getAnswerText());
         } else {
             submission = new AssignmentSubmission();
@@ -364,8 +370,8 @@ public class AssignmentService {
             throw new ForbiddenException("Only the course teacher can grade this submission");
         }
 
-        if (request.getMarksObtained() > assignment.getMaxMarks()) {
-            throw new BadRequestException("Marks obtained cannot exceed maximum marks (" + assignment.getMaxMarks() + ")");
+        if (request.getMarksObtained() < 0 || request.getMarksObtained() > assignment.getMaxMarks()) {
+            throw new BadRequestException("Marks obtained must be between 0 and maximum marks (" + assignment.getMaxMarks() + ")");
         }
 
         submission.setMarksObtained(request.getMarksObtained());
@@ -390,6 +396,9 @@ public class AssignmentService {
     public AssignmentSubmissionResponse getMySubmission(Long assignmentId, String studentEmail) {
         User student = userRepository.findByEmail(studentEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + studentEmail));
+        Assignment assignment = assignmentRepository.findById(assignmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assignment not found with id: " + assignmentId));
+        enrollmentService.checkStudentEnrollmentOrTeacherAdmin(assignment.getCourse().getId(), studentEmail);
         return submissionRepository.findByAssignmentIdAndStudentId(assignmentId, student.getId())
                 .map(this::mapSubmissionToResponse)
                 .orElse(null);

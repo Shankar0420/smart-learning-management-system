@@ -43,10 +43,18 @@ async function loadCurriculum() {
   errorArea.classList.add("hidden");
 
   try {
-    currentCourse = await window.api.get(`/api/courses/${courseId}`);
+    const [course, modulesRaw] = await Promise.all([
+      window.api.get(`/api/courses/${courseId}`),
+      window.api.get(`/api/courses/${courseId}/modules`).catch(() => [])
+    ]);
+    currentCourse = course;
     document.getElementById("teacher-course-title").innerText = currentCourse.title || "Curriculum Overview";
 
-    const modules = currentCourse.modules || [];
+    const modules = Array.isArray(modulesRaw) ? modulesRaw : [];
+    await Promise.all(modules.map(async (m) => {
+      m.lessons = await window.api.get(`/api/modules/${m.id}/lessons`).catch(() => []);
+    }));
+    currentCourse.modules = modules;
     countBadge.innerText = `${modules.length} Module${modules.length === 1 ? '' : 's'}`;
 
     if (modules.length === 0) {
@@ -104,7 +112,7 @@ async function loadCurriculum() {
                       </div>
 
                       <div class="flex items-center gap-2">
-                        <button class="btn btn-secondary btn-sm" onclick='openEditLessonModal(${JSON.stringify(les)})'>
+                        <button class="btn btn-secondary btn-sm" onclick='openEditLessonModal(${JSON.stringify(les).replace(/'/g, "&#39;")})'>
                           Edit
                         </button>
                         <button class="btn btn-danger-outline btn-sm" onclick="handleDeleteLesson('${les.id}', '${window.common.escapeHTML(les.title)}')">
@@ -303,7 +311,7 @@ function setupModalForms() {
       try {
         const formData = new FormData();
         formData.append("file", fileInput.files[0]);
-        await window.api.post(`/api/materials/${window._activeReplaceMaterialId}/replace-file`, formData);
+        await window.api.put(`/api/materials/${window._activeReplaceMaterialId}/replace-file`, formData);
         window.common.showToast("File replaced successfully!", "success");
         window.common.closeModal("replace-file-modal");
         replaceForm.reset();
@@ -432,41 +440,59 @@ window.openReplaceFileModal = function(materialId, title) {
   window.common.openModal("replace-file-modal");
 };
 
-window.handlePreviewMaterial = function(materialId) {
+let teacherPreviewBlobUrl = null;
+
+window.handlePreviewMaterial = async function(materialId) {
   const material = allLoadedMaterials.find(m => m.id === materialId);
   const title = material ? material.title : "Document Preview";
   const ext = (material?.fileName || material?.fileUrl || "pdf").split(".").pop().toLowerCase();
-  const baseUrl = window.APP_CONFIG.getApiBaseUrl();
+
+  if (teacherPreviewBlobUrl) {
+    window.URL.revokeObjectURL(teacherPreviewBlobUrl);
+    teacherPreviewBlobUrl = null;
+  }
 
   const titleEl = document.getElementById("teacher-preview-title");
   const bodyEl = document.getElementById("teacher-preview-body");
   if (titleEl) titleEl.innerText = title;
 
-  const previewUrl = `${baseUrl}/api/materials/${materialId}/preview`;
-
-  if (ext === "pdf") {
-    bodyEl.innerHTML = `<iframe src="${previewUrl}" style="width: 100%; height: 100%; border: none;"></iframe>`;
-  } else if (["jpg", "jpeg", "png", "webp", "gif"].includes(ext)) {
-    bodyEl.innerHTML = `<div style="display:flex; justify-content:center; align-items:center; height:100%; background:#0f172a;"><img src="${previewUrl}" style="max-width:100%; max-height:100%; object-fit:contain;"/></div>`;
-  } else {
-    bodyEl.innerHTML = `
-      <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: white; gap: 1rem; padding: 2rem; text-align: center;">
-        <div style="font-size: 3rem;">📄</div>
-        <h3>${window.common.escapeHTML(title)}</h3>
-        <p style="color: #cbd5e1; max-width: 480px; font-size: 0.9rem;">
-          Inline browser preview is active for PDFs and images. For ${ext.toUpperCase()} presentations and archives, download the file to inspect.
-        </p>
-        <button class="btn btn-primary" onclick="handleDownloadMaterial(${materialId}, '${window.common.escapeHTML(material?.fileName || 'document')}')">⬇️ Download File</button>
-      </div>
-    `;
+  if (ext === "pdf" || ["jpg", "jpeg", "png", "webp", "gif"].includes(ext)) {
+    bodyEl.innerHTML = `<div class="loading-container" style="color:white;"><div class="spinner-primary"></div><p>Loading authenticated document preview...</p></div>`;
+    window.common.openModal("teacher-preview-modal");
+    try {
+      teacherPreviewBlobUrl = await window.api.fetchBlobUrl(`/api/materials/${materialId}/preview`);
+      if (ext === "pdf") {
+        bodyEl.innerHTML = `<iframe src="${teacherPreviewBlobUrl}" style="width: 100%; height: 100%; border: none;"></iframe>`;
+      } else {
+        bodyEl.innerHTML = `<div style="display:flex; justify-content:center; align-items:center; height:100%; background:#0f172a;"><img src="${teacherPreviewBlobUrl}" style="max-width:100%; max-height:100%; object-fit:contain;"/></div>`;
+      }
+    } catch (err) {
+      bodyEl.innerHTML = `<div style="padding:2rem; color:#fca5a5; text-align:center;">${window.common.escapeHTML(err.message || "Preview unavailable")}</div>`;
+    }
+    return;
   }
+
+  bodyEl.innerHTML = `
+    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: white; gap: 1rem; padding: 2rem; text-align: center;">
+      <div style="font-size: 3rem;">📄</div>
+      <h3>${window.common.escapeHTML(title)}</h3>
+      <p style="color: #cbd5e1; max-width: 480px; font-size: 0.9rem;">
+        Inline browser preview is active for PDFs and images. For ${ext.toUpperCase()} presentations and archives, download the file to inspect.
+      </p>
+      <button class="btn btn-primary" onclick="handleDownloadMaterial(${materialId}, '${window.common.escapeHTML(material?.originalFileName || material?.fileName || 'document')}')">⬇️ Download File</button>
+    </div>
+  `;
 
   window.common.openModal("teacher-preview-modal");
 };
 
-window.handleDownloadMaterial = function(materialId) {
-  const baseUrl = window.APP_CONFIG.getApiBaseUrl();
-  window.open(`${baseUrl}/api/materials/${materialId}/download`, "_blank");
+window.handleDownloadMaterial = async function(materialId, filename) {
+  try {
+    window.common.showToast("Downloading material...", "info");
+    await window.api.download(`/api/materials/${materialId}/download`, filename || "material");
+  } catch (err) {
+    window.common.showToast(err.message || "Failed to download material", "error");
+  }
 };
 
 window.handleDeleteMaterial = function(materialId, title) {

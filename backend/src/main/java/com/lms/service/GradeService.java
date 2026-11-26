@@ -30,6 +30,8 @@ public class GradeService {
         List<Grade> grades;
         if (user.getRole() == Role.STUDENT) {
             grades = gradeRepository.findByStudentId(user.getId());
+        } else if (user.getRole() == Role.TEACHER) {
+            grades = gradeRepository.findByCourseTeacherId(user.getId());
         } else {
             grades = gradeRepository.findAll();
         }

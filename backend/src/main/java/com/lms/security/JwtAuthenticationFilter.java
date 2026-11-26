@@ -1,5 +1,6 @@
 package com.lms.security;
 
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -34,12 +35,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = parseJwt(request);
 
-        if (token != null && jwtUtils.validateToken(token)) {
-            String email = jwtUtils.getEmailFromToken(token);
-            Integer tokenVersion = jwtUtils.getTokenVersionFromToken(token);
+        if (token != null) {
+            Claims claims = jwtUtils.parseClaimsIfValid(token);
+            if (claims == null) {
+                SecurityContextHolder.clearContext();
+                filterChain.doFilter(request, response);
+                return;
+            }
 
-            // Server-side token invalidation check: verify active status, approval, and matching token version
-            if (userDetailsService.isTokenRevoked(email, tokenVersion)) {
+            String email = claims.getSubject();
+            String tokenId = claims.getId();
+            Object versionClaim = claims.get("tokenVersion");
+            Integer tokenVersion = (versionClaim instanceof Number) ? ((Number) versionClaim).intValue() : null;
+
+            // Server-side revocation check: persistent revoked_tokens table AND active/approved/tokenVersion
+            if (userDetailsService.isTokenRevoked(email, tokenVersion, tokenId, token)) {
                 SecurityContextHolder.clearContext();
                 filterChain.doFilter(request, response);
                 return;
@@ -63,7 +73,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private String parseJwt(HttpServletRequest request) {
         String headerAuth = request.getHeader("Authorization");
         if (StringUtils.hasText(headerAuth) && headerAuth.startsWith("Bearer ")) {
-            return headerAuth.substring(7);
+            return headerAuth.substring(7).trim();
         }
         return null;
     }

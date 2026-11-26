@@ -3,7 +3,9 @@ package com.lms.config;
 import com.lms.entity.*;
 import com.lms.entity.Module;
 import com.lms.repository.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 
 @Component
+@ConditionalOnProperty(name = "app.seed.enabled", havingValue = "true")
 public class DataInitializer implements CommandLineRunner {
 
     private final UserRepository userRepository;
@@ -25,6 +28,15 @@ public class DataInitializer implements CommandLineRunner {
     private final LessonProgressRepository lessonProgressRepository;
     private final IdSequenceRepository idSequenceRepository;
     private final PasswordEncoder passwordEncoder;
+
+    @Value("${app.seed.admin-password:}")
+    private String seedAdminPassword;
+
+    @Value("${app.seed.teacher-password:}")
+    private String seedTeacherPassword;
+
+    @Value("${app.seed.student-password:}")
+    private String seedStudentPassword;
 
     public DataInitializer(UserRepository userRepository,
                            CourseRepository courseRepository,
@@ -58,19 +70,24 @@ public class DataInitializer implements CommandLineRunner {
         if (userRepository.count() > 0) {
             return; // Seed data already present
         }
+        if (seedAdminPassword == null || seedAdminPassword.isBlank()
+                || seedTeacherPassword == null || seedTeacherPassword.isBlank()
+                || seedStudentPassword == null || seedStudentPassword.isBlank()) {
+            throw new IllegalStateException("Seed credentials must be explicitly configured when app.seed.enabled=true");
+        }
 
         // 1. Seed Users (1 Admin, 1 Teacher, 2 Students)
-        User admin = new User("System Admin", "admin@lms.com", passwordEncoder.encode("admin123"), Role.ADMIN);
-        User teacher = new User("Dr. Ramesh Sharma", "teacher@lms.com", passwordEncoder.encode("teacher123"), Role.TEACHER);
+        User admin = new User("System Admin", "admin@lms.com", passwordEncoder.encode(seedAdminPassword), Role.ADMIN);
+        User teacher = new User("Dr. Ramesh Sharma", "teacher@lms.com", passwordEncoder.encode(seedTeacherPassword), Role.TEACHER);
         teacher.setEmployeeId("EMP1001");
         teacher.setProfessionalId("GUL-TEA-2026-001");
         teacher.setDepartment("School of Computing Science & Engineering");
         teacher.setApprovalStatus(ApprovalStatus.APPROVED);
-        User student1 = new User("Aman Kumar", "student1@lms.com", passwordEncoder.encode("student123"), Role.STUDENT);
+        User student1 = new User("Aman Kumar", "student1@lms.com", passwordEncoder.encode(seedStudentPassword), Role.STUDENT);
         student1.setProfessionalId("GUL-STU-2026-001");
         student1.setEnrollmentNumber("ENR2026001");
         student1.setDepartment("Computer Science");
-        User student2 = new User("Pooja Verma", "student2@lms.com", passwordEncoder.encode("student123"), Role.STUDENT);
+        User student2 = new User("Pooja Verma", "student2@lms.com", passwordEncoder.encode(seedStudentPassword), Role.STUDENT);
         student2.setProfessionalId("GUL-STU-2026-002");
         student2.setEnrollmentNumber("ENR2026002");
         student2.setDepartment("Information Technology");

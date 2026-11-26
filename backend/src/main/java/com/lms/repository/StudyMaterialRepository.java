@@ -18,6 +18,7 @@ public interface StudyMaterialRepository extends JpaRepository<StudyMaterial, Lo
     List<StudyMaterial> findByUploadedById(Long teacherId);
     long countByCourseId(Long courseId);
     long countByCourseIdIn(List<Long> courseIds);
+    long countByCourseIdInAndPublishedTrue(List<Long> courseIds);
 
     @Query("SELECT m FROM StudyMaterial m WHERE m.course.id IN :courseIds AND m.published = true " +
            "AND (:category IS NULL OR m.category = :category) " +

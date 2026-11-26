@@ -230,7 +230,7 @@ window.openSubmissionModal = async function(id, isViewOnly = false) {
     subFileArea.classList.add("hidden");
   }
 
-  if (isViewOnly) {
+  if (isViewOnly || (currentSubmission && currentSubmission.graded)) {
     fileInputGroup.classList.add("hidden");
     textarea.disabled = true;
     submitBtn.classList.add("hidden");
@@ -273,8 +273,7 @@ function setupSubmissionForm() {
         await window.api.post(`/api/assignments/${selectedAssignmentId}/submit-file`, formData);
       } else {
         await window.api.post(`/api/assignments/${selectedAssignmentId}/submit`, {
-          content: content,
-          submissionText: content
+          answerText: content
         });
       }
 

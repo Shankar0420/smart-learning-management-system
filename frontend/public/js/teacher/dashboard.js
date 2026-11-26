@@ -47,8 +47,8 @@ async function loadTeacherDashboard() {
     const recentMaterials = data.recentMaterials || [];
     renderRecentMaterials(recentMaterials);
 
-    // Render courses summary
-    const allCourses = await window.api.get("/api/courses").catch(() => []);
+    // Render teacher's courses summary
+    const allCourses = await window.api.get("/api/teacher/courses").catch(() => []);
     renderCoursesSummary(Array.isArray(allCourses) ? allCourses : (allCourses.courses || []));
 
   } catch (error) {
@@ -224,7 +224,7 @@ async function loadTeacherAnnouncements() {
 }
 
 async function setupTeacherActionModals() {
-  teacherCoursesCache = await window.api.get("/api/courses").catch(() => []);
+  teacherCoursesCache = await window.api.get("/api/teacher/courses").catch(() => []);
   if (!Array.isArray(teacherCoursesCache)) {
     teacherCoursesCache = teacherCoursesCache.courses || [];
   }
@@ -393,7 +393,7 @@ window.openAddEventModal = async function() {
   const select = document.getElementById("event-course-select");
   if (select) {
     try {
-      const courses = await window.api.get("/api/courses").catch(() => []);
+      const courses = await window.api.get("/api/teacher/courses").catch(() => []);
       select.innerHTML = '<option value="">General (All Students)</option>' +
         courses.map(c => `<option value="${c.id}">${window.common.escapeHTML(c.title)}</option>`).join("");
     } catch (e) {}

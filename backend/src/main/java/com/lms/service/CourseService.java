@@ -78,8 +78,23 @@ public class CourseService {
     }
 
     public CourseResponse getCourseById(Long id) {
+        return getCourseById(id, null);
+    }
+
+    public CourseResponse getCourseById(Long id, String requesterEmail) {
         Course course = courseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + id));
+        if (!course.isActive()) {
+            if (requesterEmail == null) {
+                throw new ForbiddenException("This course is not publicly available");
+            }
+            User user = userRepository.findByEmail(requesterEmail)
+                    .orElseThrow(() -> new ForbiddenException("This course is not available"));
+            boolean isOwner = course.getTeacher() != null && course.getTeacher().getId().equals(user.getId());
+            if (user.getRole() != Role.ADMIN && !isOwner) {
+                throw new ForbiddenException("This course is not currently active");
+            }
+        }
         return mapToResponse(course);
     }
 

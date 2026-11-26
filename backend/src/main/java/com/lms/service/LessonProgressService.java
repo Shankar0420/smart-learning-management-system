@@ -72,6 +72,8 @@ public class LessonProgressService {
     }
 
     public CourseProgressResponse getCourseProgress(Long courseId, String studentEmail) {
+        enrollmentService.checkStudentEnrollmentOrTeacherAdmin(courseId, studentEmail);
+
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + courseId));
 

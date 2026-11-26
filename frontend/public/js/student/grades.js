@@ -30,11 +30,16 @@ async function loadAnalytics() {
     const assignMeta = document.getElementById("metric-assignments-meta");
     const attBanner = document.getElementById("attendance-warning-banner");
 
-    if (cgpaEl) cgpaEl.innerText = (data.projectedCgpa || 0).toFixed(2);
+    const cgpaNum = Number(data.projectedCgpa);
+    const quizAvg = Number(data.averageQuizScore ?? data.overallQuizAverage ?? 0);
+    const submittedCount = Number(data.totalAssignmentsSubmitted ?? data.completedAssignments ?? 0);
+    const totalAssignmentsCount = data.totalAssignments ?? submittedCount;
+
+    if (cgpaEl) cgpaEl.innerText = Number.isFinite(cgpaNum) ? cgpaNum.toFixed(2) : "0.00";
     if (attEl) attEl.innerText = `${Math.round(data.overallAttendancePercentage || 0)}%`;
-    if (quizEl) quizEl.innerText = `${Math.round(data.overallQuizAverage || 0)}%`;
-    if (assignEl) assignEl.innerText = `${data.completedAssignments || 0}`;
-    if (assignMeta) assignMeta.innerText = `Out of ${data.totalAssignments || (data.completedAssignments + data.pendingAssignments)} total`;
+    if (quizEl) quizEl.innerText = `${Math.round(quizAvg)}%`;
+    if (assignEl) assignEl.innerText = `${submittedCount}`;
+    if (assignMeta) assignMeta.innerText = `${submittedCount} submitted across ${data.enrolledCoursesCount ?? 0} courses${totalAssignmentsCount > submittedCount ? ` (${totalAssignmentsCount} total)` : ""}`;
 
     // Attendance compliance warning
     if (attBanner) {
@@ -46,7 +51,7 @@ async function loadAnalytics() {
     }
 
     // Render Subject-wise breakdown
-    renderCourseBreakdowns(data.courseBreakdowns || []);
+    renderCourseBreakdowns(data.courseBreakdown || data.courseBreakdowns || []);
   } catch (err) {
     if (errorArea) {
       errorArea.innerText = `Unable to load analytics summary: ${err.message}`;
@@ -84,13 +89,14 @@ function renderCourseBreakdowns(breakdowns) {
         </thead>
         <tbody>
           ${breakdowns.map(b => {
-            const attPct = Math.round(b.attendancePercentage || 0);
+            const attPct = Math.round(b.attendancePercentage ?? 100);
             const isGood = attPct >= 75;
-            const progress = Math.round(b.courseProgressPercentage || 0);
+            const progress = Math.round(b.courseProgressPercentage ?? b.progress ?? 0);
+            const courseLabel = b.courseTitle || b.title || "Course";
 
             return `
               <tr>
-                <td><strong>${window.common.escapeHTML(b.courseTitle)}</strong></td>
+                <td><strong>${window.common.escapeHTML(courseLabel)}</strong></td>
                 <td>
                   <span class="badge ${isGood ? "badge-success" : "badge-danger"}">${attPct}%</span>
                 </td>
@@ -191,9 +197,7 @@ window.checkEligibleCertificates = async function() {
 
   try {
     // Get enrolled courses
-    const courses = await window.api.get("/api/courses/enrolled").catch(async () => {
-      return await window.api.get("/api/courses");
-    });
+    const courses = await window.api.get("/api/student/courses").catch(() => []);
 
     enrolledCourses = Array.isArray(courses) ? courses : [];
     if (select) {
@@ -224,7 +228,7 @@ window.submitCertificateClaim = async function() {
   statusDiv.innerHTML = '<span class="text-muted" style="font-size: 0.82rem;">Verifying course completion & issuing cryptographic certificate...</span>';
 
   try {
-    const res = await window.api.post(`/api/certificates/generate?courseId=${courseId}`, {});
+    const res = await window.api.post(`/api/certificates/courses/${courseId}/generate`, {});
     statusDiv.innerHTML = `<span class="badge badge-success">✓ Certificate Generated: ${window.common.escapeHTML(res.certificateCode)}</span>`;
     window.common.showToast("Certificate successfully claimed!", "success");
     setTimeout(async () => {
@@ -243,9 +247,7 @@ async function loadGrades() {
   if (errorArea) errorArea.classList.add("hidden");
 
   try {
-    let res = await window.api.get("/api/grades").catch(async () => {
-      return await window.api.get("/api/student/grades");
-    });
+    const res = await window.api.get("/api/grades");
 
     const grades = Array.isArray(res) ? res : (res.grades || []);
     if (countBadge) {

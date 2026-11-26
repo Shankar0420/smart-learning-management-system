@@ -67,7 +67,7 @@ async function loadMaterials() {
     if (currentCategory === "BOOKMARKS") {
       materials = await window.api.get("/api/materials/bookmarks");
     } else {
-      let endpoint = `/api/materials/search?query=${encodeURIComponent(searchQuery)}`;
+      let endpoint = `/api/materials/search?keyword=${encodeURIComponent(searchQuery)}`;
       if (currentCategory !== "ALL") {
         endpoint += `&category=${encodeURIComponent(currentCategory)}`;
       }
@@ -206,56 +206,72 @@ window.toggleBookmark = async function(materialId, btn) {
   }
 };
 
-window.downloadMaterial = function(materialId) {
-  const baseUrl = window.APP_CONFIG.getApiBaseUrl();
-  const token = window.auth.getToken();
-  // Using direct window navigation or fetch to trigger download counter and file stream
-  window.open(`${baseUrl}/api/materials/${materialId}/download`, "_blank");
+let activePreviewBlobUrl = null;
+
+window.downloadMaterial = async function(materialId) {
+  const material = allMaterials.find(m => m.id === materialId);
+  const filename = material?.originalFileName || material?.fileName || "study-material";
+  try {
+    window.common.showToast("Downloading material...", "info");
+    await window.api.download(`/api/materials/${materialId}/download`, filename);
+  } catch (err) {
+    window.common.showToast(err.message || "Failed to download material", "error");
+  }
 };
 
 window.previewMaterial = async function(materialId) {
   const material = allMaterials.find(m => m.id === materialId);
   const title = material ? material.title : "Document Preview";
   const ext = material ? getFileExtension(material.fileName || material.fileUrl) : "pdf";
-  const baseUrl = window.APP_CONFIG.getApiBaseUrl();
 
   const modalTitle = document.getElementById("preview-modal-title");
   const modalMeta = document.getElementById("preview-modal-meta");
   const modalBody = document.getElementById("preview-modal-body");
   const downloadBtn = document.getElementById("preview-modal-download-btn");
 
+  if (activePreviewBlobUrl) {
+    window.URL.revokeObjectURL(activePreviewBlobUrl);
+    activePreviewBlobUrl = null;
+  }
+
   if (modalTitle) modalTitle.innerText = title;
   if (modalMeta) {
-    modalMeta.innerText = `${formatCategoryLabel(material?.category)} &bull; ${material?.fileName || "Document"}`;
+    modalMeta.innerHTML = `${window.common.escapeHTML(formatCategoryLabel(material?.category))} &bull; ${window.common.escapeHTML(material?.originalFileName || material?.fileName || "Document")}`;
   }
   if (downloadBtn) {
     downloadBtn.onclick = () => window.downloadMaterial(materialId);
   }
 
-  const previewUrl = `${baseUrl}/api/materials/${materialId}/preview`;
-
-  if (ext === "pdf") {
-    modalBody.innerHTML = `
-      <iframe src="${previewUrl}" style="width: 100%; height: 100%; border: none;" title="${window.common.escapeHTML(title)}"></iframe>
-    `;
-  } else if (["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(ext)) {
-    modalBody.innerHTML = `
-      <div style="display: flex; align-items: center; justify-content: center; height: 100%; background: #0f172a; padding: 1rem;">
-        <img src="${previewUrl}" alt="${window.common.escapeHTML(title)}" style="max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px;" />
-      </div>
-    `;
-  } else {
-    modalBody.innerHTML = `
-      <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: white; gap: 1rem; padding: 2rem; text-align: center;">
-        <div style="font-size: 3rem;">📄</div>
-        <h3 style="font-size: 1.25rem;">${window.common.escapeHTML(title)}</h3>
-        <p style="color: #cbd5e1; max-width: 500px; font-size: 0.9rem;">
-          Inline preview is optimized for PDF and image files. For ${ext.toUpperCase()} presentations and documents, please download the file to view it in your desktop application.
-        </p>
-        <button class="btn btn-primary" onclick="window.downloadMaterial(${materialId})">⬇️ Download ${ext.toUpperCase()} File</button>
-      </div>
-    `;
+  if (ext === "pdf" || ["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(ext)) {
+    modalBody.innerHTML = `<div class="loading-container" style="color:white;"><div class="spinner-primary"></div><p>Loading authenticated document preview...</p></div>`;
+    window.common.openModal("material-preview-modal");
+    try {
+      activePreviewBlobUrl = await window.api.fetchBlobUrl(`/api/materials/${materialId}/preview`);
+      if (ext === "pdf") {
+        modalBody.innerHTML = `<iframe src="${activePreviewBlobUrl}" style="width: 100%; height: 100%; border: none;" title="${window.common.escapeHTML(title)}"></iframe>`;
+      } else {
+        modalBody.innerHTML = `
+          <div style="display: flex; align-items: center; justify-content: center; height: 100%; background: #0f172a; padding: 1rem;">
+            <img src="${activePreviewBlobUrl}" alt="${window.common.escapeHTML(title)}" style="max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px;" />
+          </div>
+        `;
+      }
+    } catch (err) {
+      modalBody.innerHTML = `<div style="padding: 2rem; color: #fca5a5; text-align: center;">${window.common.escapeHTML(err.message || "Preview unavailable.")}</div>`;
+    }
+    return;
   }
+
+  modalBody.innerHTML = `
+    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: white; gap: 1rem; padding: 2rem; text-align: center;">
+      <div style="font-size: 3rem;">📄</div>
+      <h3 style="font-size: 1.25rem;">${window.common.escapeHTML(title)}</h3>
+      <p style="color: #cbd5e1; max-width: 500px; font-size: 0.9rem;">
+        Inline preview is optimized for PDF and image files. For ${ext.toUpperCase()} presentations and documents, please download the file to view it in your desktop application.
+      </p>
+      <button class="btn btn-primary" onclick="window.downloadMaterial(${materialId})">⬇️ Download ${ext.toUpperCase()} File</button>
+    </div>
+  `;
 
   window.common.openModal("material-preview-modal");
 };

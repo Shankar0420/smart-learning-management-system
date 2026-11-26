@@ -42,14 +42,21 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 async function loadLearningContent() {
   try {
-    const [course, progress, materials] = await Promise.all([
+    const [course, modules, progress, materials] = await Promise.all([
       window.api.get(`/api/courses/${courseId}`),
+      window.api.get(`/api/courses/${courseId}/modules`).catch(() => []),
       window.api.get(`/api/courses/${courseId}/progress`).catch(err => {
         console.warn("Could not load course progress:", err);
         return { completedLessons: 0, totalLessons: 0, percentage: 0 };
       }),
       window.api.get(`/api/courses/${courseId}/materials`).catch(() => [])
     ]);
+
+    const modsList = Array.isArray(modules) ? modules : [];
+    await Promise.all(modsList.map(async (m) => {
+      m.lessons = await window.api.get(`/api/modules/${m.id}/lessons`).catch(() => []);
+    }));
+    course.modules = modsList;
 
     courseData = course;
     progressData = progress;
@@ -282,7 +289,7 @@ async function loadDiscussions() {
   if (!container) return;
 
   try {
-    const threads = await window.api.get(`/api/discussions/course/${courseId}`);
+    const threads = await window.api.get(`/api/discussions/courses/${courseId}`);
     const list = Array.isArray(threads) ? threads : [];
 
     if (list.length === 0) {
@@ -301,13 +308,13 @@ async function loadDiscussions() {
             ${t.pinned ? '<span class="badge badge-warning" style="font-size: 0.7rem;">📌 PINNED</span>' : ''}
             <h4 style="font-size: 1rem; font-weight: 700; color: #0f172a; margin: 0;">${window.common.escapeHTML(t.title)}</h4>
           </div>
-          <span class="badge badge-neutral" style="font-size: 0.72rem;">💬 ${t.repliesCount || 0} replies</span>
+          <span class="badge badge-neutral" style="font-size: 0.72rem;">💬 ${t.replyCount ?? t.repliesCount ?? 0} replies</span>
         </div>
         <p style="font-size: 0.85rem; color: #475569; margin-bottom: 0.5rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
           ${window.common.escapeHTML(t.content)}
         </p>
         <div style="font-size: 0.75rem; color: #94a3b8; display: flex; gap: 1rem;">
-          <span>👤 ${window.common.escapeHTML(t.userName || "Student")}</span>
+          <span>👤 ${window.common.escapeHTML(t.authorName || t.userName || "Student")}</span>
           <span>📅 ${window.common.formatDate(t.createdAt)}</span>
         </div>
       </div>
@@ -345,7 +352,7 @@ window.openViewThreadModal = async function(threadId) {
 
     if (titleEl) titleEl.innerText = thread.title;
     if (metaEl) {
-      metaEl.innerText = `Posted by ${thread.userName || "Student"} on ${window.common.formatDate(thread.createdAt)}`;
+      metaEl.innerText = `Posted by ${thread.authorName || thread.userName || "Student"} on ${window.common.formatDate(thread.createdAt)}`;
     }
     if (bodyEl) {
       bodyEl.innerText = thread.content;
@@ -357,24 +364,29 @@ window.openViewThreadModal = async function(threadId) {
     if (replies.length === 0) {
       repliesContainer.innerHTML = `<div style="text-align: center; color: #94a3b8; font-size: 0.85rem; padding: 1rem;">No replies yet. Be the first to answer!</div>`;
     } else {
-      repliesContainer.innerHTML = replies.map(r => `
-        <div class="reply-card ${r.accepted ? 'accepted' : ''}">
+      repliesContainer.innerHTML = replies.map(r => {
+        const isAccepted = r.acceptedSolution ?? r.accepted;
+        const rName = r.authorName || r.userName || "User";
+        const rRole = r.authorRole || r.userRole || "STUDENT";
+        return `
+        <div class="reply-card ${isAccepted ? 'accepted' : ''}">
           <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.4rem;">
             <div style="display: flex; gap: 0.5rem; align-items: center;">
-              <strong>${window.common.escapeHTML(r.userName || "User")}</strong>
-              <span class="badge ${r.userRole === 'TEACHER' ? 'badge-primary' : 'badge-neutral'}" style="font-size: 0.68rem;">${r.userRole || 'STUDENT'}</span>
-              ${r.accepted ? '<span class="badge badge-success" style="font-size: 0.7rem;">✓ ACCEPTED ANSWER</span>' : ''}
+              <strong>${window.common.escapeHTML(rName)}</strong>
+              <span class="badge ${rRole === 'TEACHER' ? 'badge-primary' : 'badge-neutral'}" style="font-size: 0.68rem;">${rRole}</span>
+              ${isAccepted ? '<span class="badge badge-success" style="font-size: 0.7rem;">✓ ACCEPTED ANSWER</span>' : ''}
             </div>
             <span style="font-size: 0.72rem; color: #94a3b8;">${window.common.formatDate(r.createdAt)}</span>
           </div>
           <p style="font-size: 0.88rem; color: #334155; margin: 0; line-height: 1.5;">${window.common.escapeHTML(r.content)}</p>
-          ${!r.accepted ? `
+          ${!isAccepted ? `
             <div style="display: flex; justify-content: flex-end; margin-top: 0.35rem;">
               <button class="btn btn-secondary btn-sm" style="font-size: 0.72rem; padding: 0.15rem 0.5rem;" onclick="window.acceptReply(${r.id})">✓ Accept Answer</button>
             </div>
           ` : ''}
         </div>
-      `).join("");
+      `;
+      }).join("");
     }
   } catch (err) {
     window.common.showToast(err.message || "Failed to load thread details", "error");
@@ -429,8 +441,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (btn) btn.disabled = true;
 
       try {
-        await window.api.post("/api/discussions/threads", {
-          courseId: Number(courseId),
+        await window.api.post(`/api/discussions/courses/${courseId}`, {
           title,
           content
         });

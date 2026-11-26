@@ -5,9 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * DTO for administrator registration.
+ * DTO for administrator provisioning by an existing authenticated administrator.
  * Role is never supplied by the client; it is securely assigned on the backend.
- * Requires a valid administrator registration key configured on the server.
  */
 public class AdminRegisterRequest {
 
@@ -25,7 +24,7 @@ public class AdminRegisterRequest {
 
     private String confirmPassword;
 
-    @NotBlank(message = "Administrator registration key is required")
+    @Deprecated(forRemoval = false)
     private String registrationKey;
 
     public AdminRegisterRequest() {

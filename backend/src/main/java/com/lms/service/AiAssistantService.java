@@ -1,5 +1,7 @@
 package com.lms.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lms.dto.AiChatRequest;
 import com.lms.dto.AiChatResponse;
 import org.slf4j.Logger;
@@ -19,6 +21,7 @@ import java.util.*;
 public class AiAssistantService {
 
     private static final Logger log = LoggerFactory.getLogger(AiAssistantService.class);
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     @Value("${GEMINI_API_KEY:}")
     private String geminiApiKey;
@@ -94,11 +97,12 @@ public class AiAssistantService {
     }
 
     private String callGeminiApi(String prompt, String context) throws Exception {
-        String apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" + geminiApiKey.trim();
+        String apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
         URL url = new URL(apiUrl);
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         conn.setRequestMethod("POST");
         conn.setRequestProperty("Content-Type", "application/json");
+        conn.setRequestProperty("x-goog-api-key", geminiApiKey.trim());
         conn.setConnectTimeout(8000);
         conn.setReadTimeout(12000);
         conn.setDoOutput(true);
@@ -106,8 +110,14 @@ public class AiAssistantService {
         String systemPrompt = "You are GUL Buddy, the official academic AI learning assistant for Galgotias University LMS. " +
                 "Provide clear, encouraging, structured, and academically accurate explanations, code examples, or revision points.";
 
-        String escapedPrompt = prompt.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");
-        String payload = "{\"contents\": [{\"parts\": [{\"text\": \"" + systemPrompt + "\\n\\nUser Query: " + escapedPrompt + "\"}]}]}";
+        Map<String, Object> bodyMap = Map.of(
+                "contents", List.of(
+                        Map.of("parts", List.of(
+                                Map.of("text", systemPrompt + "\n\nUser Query: " + prompt)
+                        ))
+                )
+        );
+        String payload = OBJECT_MAPPER.writeValueAsString(bodyMap);
 
         try (OutputStream os = conn.getOutputStream()) {
             os.write(payload.getBytes(StandardCharsets.UTF_8));
@@ -122,17 +132,11 @@ public class AiAssistantService {
                     resp.append(line);
                 }
             }
-            String json = resp.toString();
-            int textIdx = json.indexOf("\"text\": \"");
-            if (textIdx != -1) {
-                int endIdx = json.indexOf("\"", textIdx + 9);
-                if (endIdx != -1) {
-                    return json.substring(textIdx + 9, endIdx)
-                            .replace("\\n", "\n")
-                            .replace("\\\"", "\"");
-                }
+            JsonNode root = OBJECT_MAPPER.readTree(resp.toString());
+            JsonNode textNode = root.path("candidates").path(0).path("content").path("parts").path(0).path("text");
+            if (!textNode.isMissingNode() && textNode.isTextual()) {
+                return textNode.asText();
             }
-            return json;
         }
         return null;
     }

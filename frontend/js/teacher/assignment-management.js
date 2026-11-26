@@ -33,9 +33,9 @@ async function loadData() {
   errorArea.classList.add("hidden");
 
   try {
-    // Load courses to populate selector
-    const coursesRes = await window.api.get("/api/courses").catch(async () => {
-      return await window.api.get("/api/teacher/courses");
+    // Load teacher's own courses to populate selector
+    const coursesRes = await window.api.get("/api/teacher/courses").catch(async () => {
+      return await window.api.get("/api/courses");
     });
     teacherCourses = Array.isArray(coursesRes) ? coursesRes : (coursesRes.courses || []);
 

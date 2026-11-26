@@ -1,18 +1,32 @@
-
 # Local logs and database backups
 *.log
+*.sql.bak
 backend/database/backup_*.sql
 
 # System files
 .DS_Store
 **/.DS_Store
 
-# Sensitive files
+# Sensitive files and environment configurations
 *.pem
 *.key
+*.p12
+*.pfx
+*.jks
+*.keystore
 .env
 .env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/src/main/resources/application.properties
+backend/src/main/resources/application-prod.properties
 
-# Logs and database backups
-*.log
-backend/database/backup_*.sql
+# Uploads and build artifacts
+uploads/
+backend/uploads/
+backend/target/
+frontend/dist/
+frontend/node_modules/
+

@@ -39,7 +39,16 @@ async function loadCourseDetails() {
 
     let materials = [];
     if (isEnrolled) {
-      materials = await window.api.get(`/api/courses/${currentCourseId}/materials`).catch(() => []);
+      const [mats, modules] = await Promise.all([
+        window.api.get(`/api/courses/${currentCourseId}/materials`).catch(() => []),
+        window.api.get(`/api/courses/${currentCourseId}/modules`).catch(() => [])
+      ]);
+      materials = Array.isArray(mats) ? mats : [];
+      const modsList = Array.isArray(modules) ? modules : [];
+      await Promise.all(modsList.map(async (m) => {
+        m.lessons = await window.api.get(`/api/modules/${m.id}/lessons`).catch(() => []);
+      }));
+      course.modules = modsList;
     }
 
     renderCourseDetails(course, Array.isArray(materials) ? materials : []);

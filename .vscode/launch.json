@@ -7,7 +7,8 @@
             "request": "launch",
             "mainClass": "com.lms.LmsApplication",
             "projectName": "lms-backend",
-            "cwd": "${workspaceFolder}/backend"
+            "cwd": "${workspaceFolder}/backend",
+            "envFile": "${workspaceFolder}/.env"
         }
     ]
 }

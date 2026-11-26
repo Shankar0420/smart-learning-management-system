@@ -7,12 +7,17 @@ import com.lms.dto.RegisterRequest;
 import com.lms.dto.TeacherRegisterRequest;
 import com.lms.dto.AdminRegisterRequest;
 import com.lms.dto.UserResponse;
+import com.lms.exception.ForbiddenException;
+import com.lms.exception.UnauthorizedException;
 import com.lms.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -39,10 +44,10 @@ public class AuthController {
         return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/register-admin")
     public ResponseEntity<UserResponse> registerAdmin(@Valid @RequestBody AdminRegisterRequest request) {
-        UserResponse response = authService.registerAdmin(request);
-        return new ResponseEntity<>(response, HttpStatus.CREATED);
+        throw new ForbiddenException("Public administrator self-registration is disabled. Authorized administrators must create admin accounts via /api/admin/administrators.");
     }
 
     @PostMapping("/login")
@@ -52,10 +57,16 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<MessageResponse> logout(@AuthenticationPrincipal UserDetails userDetails) {
-        if (userDetails != null) {
-            authService.logout(userDetails.getUsername());
+    public ResponseEntity<MessageResponse> logout(HttpServletRequest request,
+                                                  @AuthenticationPrincipal UserDetails userDetails) {
+        String authHeader = request.getHeader("Authorization");
+        String token = (StringUtils.hasText(authHeader) && authHeader.startsWith("Bearer "))
+                ? authHeader.substring(7).trim()
+                : null;
+        if (userDetails == null || token == null || token.isEmpty()) {
+            throw new UnauthorizedException("Valid authentication token is required to logout");
         }
+        authService.logout(userDetails.getUsername(), token);
         return ResponseEntity.ok(new MessageResponse("Logged out successfully"));
     }
 

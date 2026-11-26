@@ -1,409 +1,161 @@
-# Smart Learning Management System
+# Galgotias LMS — Smart Learning Management System
 
-A full stack Learning Management System built to provide a centralized digital platform for students, teachers, and administrators.
+A university-grade **Learning Management System (LMS)** built with **Java 17**, **Spring Boot 3.2.5**, **Spring Security (Stateless JWT + Persistent Token Revocation)**, **MariaDB**, and a **multi-page HTML5 / CSS3 / Vanilla JavaScript + Vite** frontend.
 
-The project combines a responsive frontend with a Java Spring Boot backend and MariaDB database. It provides role based access and supports important academic activities such as courses, quizzes, assignments, grades, authentication, and learning management.
-
-## Overview
-
-The Smart Learning Management System is designed to make academic management easier through a single web based platform.
-
-The system supports three major user roles:
-
-- Student
-- Teacher
-- Administrator
-
-Each role has access to features according to its responsibilities.
+---
 
 ## Key Features
 
-### Student
+- **Role-Based Access Control (`ADMIN`, `TEACHER`, `STUDENT`)** with method-level authorization (`@PreAuthorize`) and resource-ownership validation across courses, modules, lessons, attendance, grades, assignments, quizzes, study materials, and faculty documents.
+- **Hardened JWT Authentication & Server-Side Revocation**:
+  - JJWT `0.12.5` HS256 tokens signed with an environment-supplied secret (`JWT_SECRET`, minimum 32 bytes), including unique `jti`, `iss`, and `tokenVersion` claims.
+  - Persistent `revoked_tokens` table storing revoked token IDs and SHA-256 token digests on `POST /api/auth/logout`.
+  - Immediate token invalidation via `tokenVersion` increments on password reset, user deactivation, and rejection.
+  - Pre-JPA fail-fast startup guard (`SecurityPropertiesValidator`) that aborts before database pool or Hibernate initialization if `JWT_SECRET` is missing, shorter than 32 bytes, or set to a weak/placeholder value.
+  - Privileged administrator provisioning restricted exclusively to authenticated `ADMIN` users via `POST /api/admin/administrators`.
+- **Academic & Assessment Modules**:
+  - Course catalog, syllabus modules, sequential lessons, lesson progress tracking, and verified PDF-style course completion certificates (`progressPercentage >= 100` & `totalLessons > 0`).
+  - Timed/scheduled quizzes (`QuizService`) with server-side grading, optional negative marking, single-attempt enforcement (`409 Conflict` on duplicates), answer-hiding for students, and option-to-question ownership checks.
+  - Assignments with rubric/file attachments, graded-submission modification locks (`403 Forbidden`), and bounded grading (`0..maxMarks`).
+  - Attendance session creation restricted to course teachers/admins for actually enrolled students, with per-student filtered session views.
+  - Study materials & faculty dossier management with extension, MIME, and payload validation (`FileStorageService`), `X-Content-Type-Options: nosniff` headers, `413` oversized payload rejection, and teacher-owned document isolation.
+  - Optional Gemini-backed AI study assistant & quiz generator with deterministic fallback when `GEMINI_API_KEY` is omitted.
 
-- Secure login and authentication
-- Student dashboard
-- View and access courses
-- Course related learning activities
-- Attempt quizzes
-- View assignments
-- View grades and academic information
+---
 
-### Teacher
+## Architecture Overview
 
-- Secure teacher login
-- Teacher dashboard
-- Create and manage courses
-- Manage quizzes
-- Manage assignments
-- Manage student related academic activities
-- Manage grades
-
-### Administrator
-
-- Secure administrator access
-- User management
-- Student management
-- Teacher management
-- Course management
-- System administration
-
-## Technology Stack
-
-### Frontend
-
-- HTML5
-- CSS3
-- JavaScript
-
-### Backend
-
-- Java
-- Spring Boot
-- Spring Security
-- REST APIs
-- JSON Web Token authentication
-
-### Database
-
-- MariaDB
-
-### Development and Version Control
-
-- Visual Studio Code
-- Apache Maven
-- Git
-- GitHub
-
-## System Architecture
-
-The application follows a full stack architecture:
+| Layer | Technology | Count / Layout |
+| --- | --- | --- |
+| **Backend API** | Java 17, Spring Boot 3.2.5, Spring Data JPA, Spring Security | `182` main classes (`23` controllers, `26` services, `28` repositories, `32` entities/enums, `57` DTOs, `6` security components) |
+| **Database** | MariaDB (Aiven SSL or local MariaDB `lms_db`) | `28` tables managed across SQL migrations (`V2`–`V7`) and Hibernate 6 schema mappings |
+| **Frontend** | HTML5, CSS3, Vanilla JS + Vite 8 multi-page build tooling | Role portals under `frontend/admin/`, `frontend/teacher/`, `frontend/student/`, `frontend/pages/`, plus mirrored `frontend/public/` assets |
+| **Automated Tests** | JUnit 5 + Spring MockMvc + H2 + Direct JDBC + Node `--test` | `79` backend JUnit/MockMvc tests (`15` suites), `7` frontend unit/contract tests (`2` files), plus `MariaDbDirectJdbcVerifier` |
 
 ```text
-User
-  |
-  v
-Frontend
-HTML + CSS + JavaScript
-  |
-  | REST API Requests
-  v
-Backend
-Java + Spring Boot
-  |
-  v
-Spring Security
-JWT Authentication
-  |
-  v
-MariaDB Database
-```
-
-The frontend communicates with the backend through REST API endpoints. The backend handles business logic, authentication, authorization, and database operations.
-
-## Project Structure
-
-```text
-smart-learning-management-system/
-│
+LMS/
+├── .env.example                 # Template environment variables (never commit real .env)
 ├── backend/
-│   ├── src/
-│   ├── pom.xml
-│   ├── mvnw
-│   ├── mvnw.cmd
-│   └── ...
-│
+│   ├── .env.example             # Backend environment template
+│   ├── database/
+│   │   ├── data.sql             # Optional idempotent reference data (zero secrets)
+│   │   └── migrations/          # Non-destructive SQL migrations V2 through V7
+│   ├── pom.xml                  # Backend Maven build descriptor
+│   └── src/
+│       ├── main/java/com/lms/   # Spring Boot application source (182 Java files)
+│       ├── main/resources/      # application.properties, application-prod.properties, aiven-ca.pem
+│       └── test/java/com/lms/   # 15 JUnit/MockMvc test classes + MariaDbDirectJdbcVerifier
+├── docs/                        # Audit, security, testing, JDBC, API, and changelog reports
 ├── frontend/
-│   ├── css/
-│   ├── js/
-│   ├── pages/
-│   ├── index.html
-│   └── ...
-│
-├── .gitignore
-└── README.md
+│   ├── admin/, teacher/, student/, pages/, js/, css/, public/
+│   ├── tests/                   # Node built-in test runner suites (auth_api & security_contracts)
+│   ├── vite.config.ts           # Multi-page Vite bundler config
+│   └── package.json             # Frontend dev, test, lint, and build scripts
+└── package.json                 # Root frontend convenience scripts
 ```
-
-## Backend Structure
-
-The backend is developed with Spring Boot and follows a layered application structure.
-
-Typical components include:
-
-```text
-backend/
-└── src/
-    └── main/
-        ├── java/
-        │   └── ...
-        │       ├── config/
-        │       ├── controller/
-        │       ├── dto/
-        │       ├── entity/
-        │       ├── exception/
-        │       ├── repository/
-        │       ├── security/
-        │       └── service/
-        │
-        └── resources/
-            ├── application.properties
-            ├── schema.sql
-            └── data.sql
-```
-
-The exact package structure may change as the project develops.
-
-## Frontend Structure
-
-The frontend is built using HTML, CSS, and JavaScript.
-
-JavaScript is responsible for:
-
-- API communication
-- Authentication handling
-- User interactions
-- Course operations
-- Quiz operations
-- Assignment operations
-- Dashboard functionality
-
-Example API request:
-
-```javascript
-fetch("/api/courses")
-```
-
-The actual API base URL depends on the backend configuration and deployment environment.
-
-## Authentication and Security
-
-The backend uses Spring Security and JSON Web Token based authentication.
-
-Authentication allows users to securely log in, while role based authorization controls access to protected resources.
-
-The application is designed around role based access for:
-
-```text
-STUDENT
-TEACHER
-ADMINISTRATOR
-```
-
-Sensitive configuration files and credentials should not be committed to the GitHub repository.
-
-## Database
-
-MariaDB is used for persistent data storage.
-
-The database can contain information related to:
-
-- Users
-- Roles
-- Courses
-- Quizzes
-- Assignments
-- Grades
-- Authentication
-- Learning activities
-
-Database configuration is maintained through the Spring Boot application configuration.
-
-## Local Quick Start (macOS / VS Code)
-
-You can start the complete LMS (Database check + Spring Boot Backend + Frontend + Browser) with a single command:
-
-```bash
-# Start complete LMS locally
-./start-lms.sh
-```
-
-To stop all local services:
-
-```bash
-# Stop all local LMS services
-./stop-lms.sh
-```
-
-### Local URLs
-| Component | Local URL | Description |
-|---|---|---|
-| **Frontend UI** | [http://localhost:5500](http://localhost:5500) | Main LMS portal (HTML/CSS/Vanilla JS) |
-| **Backend REST API** | [http://localhost:8080](http://localhost:8080) | Spring Boot REST API |
-| **API Health Check** | [http://localhost:8080/api/health](http://localhost:8080/api/health) | Returns `{"status":"UP", ...}` |
-
-### Pre-Seeded Local Accounts
-| Role | Email | Password | Professional ID | Notes |
-|---|---|---|---|---|
-| **Administrator** | `admin@lms.com` | `admin123` | N/A | Full administrative privileges |
-| **Teacher** | `teacher@lms.com` | `teacher123` | `GUL-TEA-2026-001` | Course, quiz, assignment management |
-| **Student** | `student1@lms.com` | `student123` | `GUL-STU-2026-001` | Enrolled in Java Masterclass |
-| **Student** | `student2@lms.com` | `student123` | `GUL-STU-2026-002` | Enrolled student |
 
 ---
 
-## Running in Visual Studio Code
+## Prerequisites
 
-1. Open the repository root directory in VS Code:
-   ```bash
-   code .
-   ```
-2. Recommended VS Code extensions (auto-prompted via `.vscode/extensions.json`):
-   - **Extension Pack for Java** (`vscjava.vscode-java-pack`)
-   - **Spring Boot Extension Pack** (`vmware.vscode-spring-boot`)
-   - **Live Server** (`ritwickdey.liveserver`)
-3. Run or debug via VS Code:
-   - Press `Cmd + Shift + P` -> **Tasks: Run Task** -> **Start Complete LMS**
-   - Or run the backend with debugger: Press `F5` -> Select **LMS Backend (Spring Boot)**
-   - Or right-click `frontend/index.html` -> **Open with Live Server** (Port 5500)
+- **Java Development Kit**: JDK 17 (`java -version`)
+- **Build Tool**: Apache Maven 3.9+ (`mvn -version`)
+- **Database**: MariaDB / MySQL running locally on port `3306` (database `lms_db`) or Aiven MariaDB with TLS
+- **Frontend Tooling (optional / for builds & JS tests)**: Node.js 20+ & npm (`node -v`, `npm -v`)
 
 ---
 
-## Manual Execution Commands
+## Environment Configuration
 
-### 1. Database Setup (Local MySQL / MariaDB)
-Ensure MySQL is running on `localhost:3306`:
-```bash
-# Check status / start via Homebrew
-brew services start mysql
-```
-The application connects automatically to `jdbc:mariadb://localhost:3306/lms_db` with user `root` (no password by default). All 16 database tables and migrations are pre-configured.
+All sensitive credentials must be injected through environment variables—never hardcoded in source files or committed `.env` files. Start from the provided template:
 
-### 2. Running the Backend
-From the repository root:
 ```bash
-./start-backend.sh
+cp .env.example .env
 ```
-Or directly with Maven:
+
+Required and optional environment variables:
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `JWT_SECRET` | **Yes** | Cryptographically random HS256 secret (minimum 32 bytes / 256 bits; generate on macOS with `openssl rand -base64 32`) |
+| `DB_URL` | **Yes** | JDBC URL (defaults cleanly in `application.properties` to `jdbc:mariadb://localhost:3306/lms_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true`) |
+| `DB_USERNAME` | Local dev defaults to `root` | MariaDB username |
+| `DB_PASSWORD` | Set if required | MariaDB password |
+| `HIBERNATE_DDL_AUTO` | No | `update` (local default) or `validate` (strict production/migration verification) |
+| `CORS_ALLOWED_ORIGINS` | No | Comma-separated frontend origins (e.g. `http://localhost:5500,http://127.0.0.1:5500`) |
+| `GEMINI_API_KEY` | No | Optional Google Gemini API key for AI chat and quiz generation |
+| `APP_SEED_ENABLED` | No (`false` default) | Enables `DataInitializer` only when explicitly set to `true` alongside `APP_SEED_ADMIN_PASSWORD` / `APP_SEED_TEACHER_PASSWORD` / `APP_SEED_STUDENT_PASSWORD` |
+
+---
+
+## Database Setup & Migrations
+
+All SQL migrations are non-destructive and preserve existing records (`lms_db` retains all pre-existing data). Apply migrations sequentially if provisioning or upgrading an existing schema:
+
 ```bash
+mariadb -u root lms_db < backend/database/migrations/V6__jwt_revocation_and_security_hardening.sql
+mariadb -u root lms_db < backend/database/migrations/V7__quiz_attempt_unique_constraint.sql
+```
+
+See [`backend/README.md`](file:///Users/shankarchaudhary/Desktop/LMS/backend/README.md) for the full `V2`–`V7` migration sequence and schema validation notes.
+
+---
+
+## Running Locally
+
+### 1. Start the Backend (`http://localhost:8080`)
+
+Spring Boot does not automatically parse shell-style `.env` files unless explicitly imported/exported. Either export `JWT_SECRET` directly in your macOS terminal:
+
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17
+export JWT_SECRET="$(openssl rand -base64 32)"
+export DB_URL="jdbc:mariadb://localhost:3306/lms_db?useSSL=false&allowPublicKeyRetrieval=true"
+export DB_USERNAME="root"
+export DB_PASSWORD=""
+
 mvn -f backend/pom.xml spring-boot:run
 ```
 
-### 3. Running the Frontend
-From the repository root:
-```bash
-./start-frontend.sh
-```
-Or with Python:
-```bash
-python3 -m http.server 5500 --directory frontend
-```
-
-### 4. Running Backend Tests
-Execute all 57 integration and unit tests against an isolated in-memory test database:
-```bash
-mvn -f backend/pom.xml test
-```
-
-## Connecting Frontend and Backend
-
-The frontend communicates with the backend using HTTP requests to REST API endpoints.
-
-For example:
-
-```text
-Frontend
-   |
-   | GET /api/courses
-   v
-Spring Boot Backend
-   |
-   v
-MariaDB
-```
-
-The backend processes the request, performs the required database operation, and sends a response back to the frontend.
-
-## Git and GitHub
-
-The project uses Git for version control and GitHub for remote repository management.
-
-Repository:
-
-https://github.com/Shankar0420/smart-learning-management-system
-
-To clone the project:
+Or copy `.env.example` to `.env`, set `JWT_SECRET`, and run `./start-backend.sh` (which sources `.env` safely before invoking Maven):
 
 ```bash
-git clone https://github.com/Shankar0420/smart-learning-management-system.git
+./start-backend.sh
 ```
 
-Then:
+Verify backend health:
 
 ```bash
-cd smart-learning-management-system
+curl http://localhost:8080/api/health
 ```
 
-## Development Workflow
+### 2. Start the Frontend (`http://localhost:5500`)
 
-A typical development workflow is:
-
-```text
-Make changes
-     |
-     v
-Test locally
-     |
-     v
-git status
-     |
-     v
-git add .
-     |
-     v
-git commit -m "Describe your changes"
-     |
-     v
-git push
+```bash
+npm --prefix frontend install
+npm --prefix frontend run dev
 ```
 
-Always review the files shown by `git status` before pushing changes.
+Or open `frontend/index.html` using VS Code Live Server on port `5500` or build static assets with `npm --prefix frontend run build`.
 
-## Important Security Notes
+---
 
-Do not upload sensitive information to GitHub.
+## Automated Testing & Verification
 
-Never commit:
+```bash
+# Backend: full JUnit + MockMvc + H2 + JDBC integration suite (79 tests) and repackaged JAR
+JAVA_HOME=/opt/homebrew/opt/openjdk@17 mvn -f backend/pom.xml clean test package
 
-- Database passwords
-- API keys
-- Private credentials
-- Secret tokens
-- Local environment secrets
-- Personal configuration containing sensitive information
+# Frontend: auth/API/security-contract tests (7 tests) + Vite production build
+npm --prefix frontend test && npm --prefix frontend run build
+```
 
-Use `.gitignore` and environment based configuration where appropriate.
+Detailed test outputs, direct JDBC checks against live MariaDB, security remediations, and API endpoints are documented in [`docs/`](file:///Users/shankarchaudhary/Desktop/LMS/docs):
 
-## Future Enhancements
-
-Possible future improvements include:
-
-- Online video lectures
-- Attendance management
-- Student progress tracking
-- Notifications
-- Email notifications
-- Advanced analytics
-- Certificate generation
-- Improved course content management
-- Cloud deployment
-- Automated testing
-- Improved user interface
-
-## Project Purpose
-
-This project demonstrates practical implementation of a full stack Learning Management System using frontend development, backend development, REST APIs, database management, authentication, authorization, and Git based version control.
-
-It is intended as an academic and learning project and can be extended into a production ready learning platform with additional testing, deployment, monitoring, and security improvements.
-
-## Author
-
-**Shankar Kumar Chaudhary**
-
-B.Tech Student
-
-GitHub:
-
-https://github.com/Shankar0420
-
-## License
-
-This project is currently intended for educational and development purposes.
+- [`docs/TECHNICAL_AUDIT_REPORT.md`](file:///Users/shankarchaudhary/Desktop/LMS/docs/TECHNICAL_AUDIT_REPORT.md)
+- [`docs/SECURITY_AUDIT_REPORT.md`](file:///Users/shankarchaudhary/Desktop/LMS/docs/SECURITY_AUDIT_REPORT.md)
+- [`docs/TESTING_REPORT.md`](file:///Users/shankarchaudhary/Desktop/LMS/docs/TESTING_REPORT.md)
+- [`docs/JDBC_VERIFICATION_REPORT.md`](file:///Users/shankarchaudhary/Desktop/LMS/docs/JDBC_VERIFICATION_REPORT.md)
+- [`docs/API_DOCUMENTATION.md`](file:///Users/shankarchaudhary/Desktop/LMS/docs/API_DOCUMENTATION.md)
+- [`docs/IMPLEMENTATION_CHANGELOG.md`](file:///Users/shankarchaudhary/Desktop/LMS/docs/IMPLEMENTATION_CHANGELOG.md)
+- [`docs/FINAL_INDEPENDENT_VERIFICATION_REPORT.md`](file:///Users/shankarchaudhary/Desktop/LMS/docs/FINAL_INDEPENDENT_VERIFICATION_REPORT.md)

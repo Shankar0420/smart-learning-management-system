@@ -2,6 +2,7 @@ package com.lms.controller;
 
 import com.lms.dto.*;
 import com.lms.service.AssignmentService;
+import com.lms.service.FileStorageService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,9 +17,11 @@ import java.util.List;
 public class AssignmentController {
 
     private final AssignmentService assignmentService;
+    private final FileStorageService fileStorageService;
 
-    public AssignmentController(AssignmentService assignmentService) {
+    public AssignmentController(AssignmentService assignmentService, FileStorageService fileStorageService) {
         this.assignmentService = assignmentService;
+        this.fileStorageService = fileStorageService;
     }
 
     @GetMapping
@@ -84,8 +87,9 @@ public class AssignmentController {
             @AuthenticationPrincipal UserDetails userDetails) {
         com.lms.entity.Assignment assignment = assignmentService.getAssignmentEntity(id);
         org.springframework.core.io.Resource resource = assignmentService.loadAssignmentAttachment(id, userDetails.getUsername());
-        String filename = assignment.getAttachmentOriginalName() != null ? assignment.getAttachmentOriginalName() : "attachment";
+        String filename = fileStorageService.sanitizeDownloadFilename(assignment.getAttachmentOriginalName());
         return ResponseEntity.ok()
+                .header("X-Content-Type-Options", "nosniff")
                 .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .body(resource);
     }
@@ -96,8 +100,9 @@ public class AssignmentController {
             @AuthenticationPrincipal UserDetails userDetails) {
         com.lms.entity.AssignmentSubmission sub = assignmentService.getSubmissionEntity(id);
         org.springframework.core.io.Resource resource = assignmentService.loadSubmissionFile(id, userDetails.getUsername());
-        String filename = sub.getSubmissionOriginalName() != null ? sub.getSubmissionOriginalName() : "submission";
+        String filename = fileStorageService.sanitizeDownloadFilename(sub.getSubmissionOriginalName());
         return ResponseEntity.ok()
+                .header("X-Content-Type-Options", "nosniff")
                 .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .body(resource);
     }

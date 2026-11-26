@@ -30,6 +30,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     long countByRole(Role role);
 
+    long countByRoleAndActiveTrue(Role role);
+
     List<User> findByRoleAndApprovalStatus(Role role, ApprovalStatus approvalStatus);
 
     long countByRoleAndApprovalStatus(Role role, ApprovalStatus approvalStatus);

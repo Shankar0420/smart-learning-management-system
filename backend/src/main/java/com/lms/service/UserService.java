@@ -5,8 +5,11 @@ import com.lms.entity.ApprovalStatus;
 import com.lms.entity.Role;
 import com.lms.entity.User;
 import com.lms.exception.BadRequestException;
+import com.lms.exception.ForbiddenException;
 import com.lms.exception.ResourceNotFoundException;
 import com.lms.repository.UserRepository;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -152,6 +155,16 @@ public class UserService {
         // Primary Administrator Protection: id=1 or email admin@lms.com cannot be deactivated
         if ((userId.equals(1L) || "admin@lms.com".equalsIgnoreCase(user.getEmail())) && !active) {
             throw new BadRequestException("Primary System Administrator account cannot be deactivated or locked.");
+        }
+
+        if (!active) {
+            Authentication currentAuth = SecurityContextHolder.getContext().getAuthentication();
+            if (currentAuth != null && user.getEmail().equalsIgnoreCase(currentAuth.getName())) {
+                throw new ForbiddenException("Administrators cannot deactivate their own active account.");
+            }
+            if (user.getRole() == Role.ADMIN && userRepository.countByRoleAndActiveTrue(Role.ADMIN) <= 1) {
+                throw new BadRequestException("Cannot deactivate the last remaining active administrator account.");
+            }
         }
 
         user.setActive(active);

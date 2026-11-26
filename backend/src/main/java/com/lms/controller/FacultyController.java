@@ -6,6 +6,7 @@ import com.lms.dto.MessageResponse;
 import com.lms.entity.ApprovalStatus;
 import com.lms.entity.FacultyDocument;
 import com.lms.service.FacultyManagementService;
+import com.lms.service.FileStorageService;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -25,9 +26,11 @@ import java.util.Map;
 public class FacultyController {
 
     private final FacultyManagementService facultyService;
+    private final FileStorageService fileStorageService;
 
-    public FacultyController(FacultyManagementService facultyService) {
+    public FacultyController(FacultyManagementService facultyService, FileStorageService fileStorageService) {
         this.facultyService = facultyService;
+        this.fileStorageService = fileStorageService;
     }
 
     @GetMapping("/admin/faculty")
@@ -84,16 +87,24 @@ public class FacultyController {
         return new ResponseEntity<>(res, HttpStatus.CREATED);
     }
 
+    @GetMapping("/faculty/me")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    public ResponseEntity<FacultyProfileResponse> getMyFacultyProfile(@AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(facultyService.getMyProfile(userDetails.getUsername()));
+    }
+
+    @PutMapping("/faculty/me/profile")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    public ResponseEntity<FacultyProfileResponse> updateMyFacultyProfile(
+            @RequestBody Map<String, Object> payload,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(facultyService.updateMyProfile(payload, userDetails.getUsername()));
+    }
+
     @GetMapping("/faculty/documents")
-    @PreAuthorize("hasRole('TEACHER')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
     public ResponseEntity<List<FacultyDocumentResponse>> getMyDocuments(@AuthenticationPrincipal UserDetails userDetails) {
-        // Find teacher ID
-        com.lms.dto.FacultyProfileResponse profile = facultyService.getAllFaculty(null, userDetails.getUsername()).stream()
-                .findFirst().orElse(null);
-        if (profile == null) {
-            return ResponseEntity.ok(List.of());
-        }
-        return ResponseEntity.ok(facultyService.getFacultyDocuments(profile.getId(), userDetails.getUsername()));
+        return ResponseEntity.ok(facultyService.getMyDocuments(userDetails.getUsername()));
     }
 
     @GetMapping("/admin/faculty/{id}/documents")
@@ -104,26 +115,46 @@ public class FacultyController {
         return ResponseEntity.ok(facultyService.getFacultyDocuments(id, userDetails.getUsername()));
     }
 
+    @GetMapping("/faculty/documents/{id}/preview")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    public ResponseEntity<Resource> previewDocument(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        FacultyDocument doc = facultyService.getDocumentEntity(id, userDetails.getUsername());
+        Resource resource = facultyService.loadFacultyDocument(id, userDetails.getUsername());
+
+        String safeFilename = fileStorageService.sanitizeDownloadFilename(doc.getOriginalFileName());
+        String contentType = fileStorageService.resolveSafeMediaType(
+                doc.getContentType(), doc.getOriginalFileName(), "application/pdf");
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(contentType))
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + safeFilename + "\"")
+                .body(resource);
+    }
+
     @GetMapping("/faculty/documents/{id}/download")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
     public ResponseEntity<Resource> downloadDocument(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails userDetails) {
         FacultyDocument doc = facultyService.getDocumentEntity(id, userDetails.getUsername());
         Resource resource = facultyService.loadFacultyDocument(id, userDetails.getUsername());
 
-        String originalFilename = doc.getOriginalFileName() != null ? doc.getOriginalFileName() : "document";
-        String contentType = doc.getContentType();
-        if (contentType == null || contentType.isBlank()) {
-            contentType = "application/octet-stream";
-        }
+        String safeFilename = fileStorageService.sanitizeDownloadFilename(doc.getOriginalFileName());
+        String contentType = fileStorageService.resolveSafeMediaType(
+                doc.getContentType(), doc.getOriginalFileName(), "application/octet-stream");
 
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + originalFilename + "\"")
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeFilename + "\"")
                 .body(resource);
     }
 
     @DeleteMapping("/faculty/documents/{id}")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
     public ResponseEntity<MessageResponse> deleteDocument(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails userDetails) {

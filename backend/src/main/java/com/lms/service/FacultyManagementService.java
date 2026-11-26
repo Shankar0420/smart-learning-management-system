@@ -85,6 +85,22 @@ public class FacultyManagementService {
         return mapToProfileResponse(user);
     }
 
+    public FacultyProfileResponse getMyProfile(String facultyEmail) {
+        User user = userRepository.findByEmail(facultyEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Faculty profile not found"));
+        if (user.getRole() != Role.TEACHER && user.getRole() != Role.ADMIN) {
+            throw new ForbiddenException("Only faculty members or administrators have faculty profiles");
+        }
+        return mapToProfileResponse(user);
+    }
+
+    @Transactional
+    public FacultyProfileResponse updateMyProfile(Map<String, Object> payload, String facultyEmail) {
+        User user = userRepository.findByEmail(facultyEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Faculty profile not found"));
+        return updateFacultyProfile(user.getId(), payload, facultyEmail);
+    }
+
     @Transactional
     public FacultyProfileResponse updateFacultyProfile(Long facultyId, Map<String, Object> payload, String requesterEmail) {
         User user = userRepository.findById(facultyId)
@@ -93,17 +109,21 @@ public class FacultyManagementService {
         User requester = userRepository.findByEmail(requesterEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + requesterEmail));
 
+        if (user.getRole() != Role.TEACHER && !requester.getId().equals(user.getId())) {
+            throw new BadRequestException("Target user is not a faculty member");
+        }
+
         if (requester.getRole() != Role.ADMIN && !requester.getId().equals(user.getId())) {
             throw new ForbiddenException("Not authorized to update this faculty profile");
         }
 
-        if (payload.containsKey("name")) user.setName((String) payload.get("name"));
-        if (payload.containsKey("phone")) user.setPhone((String) payload.get("phone"));
-        if (payload.containsKey("department")) user.setDepartment((String) payload.get("department"));
-        if (payload.containsKey("designation")) user.setDesignation((String) payload.get("designation"));
-        if (payload.containsKey("qualification")) user.setQualification((String) payload.get("qualification"));
-        if (payload.containsKey("specialization")) user.setSpecialization((String) payload.get("specialization"));
-        if (payload.containsKey("joiningDate") && payload.get("joiningDate") != null) {
+        if (payload.get("name") instanceof String name && !name.isBlank()) user.setName(name.trim());
+        if (payload.get("phone") instanceof String phone) user.setPhone(phone.trim());
+        if (payload.get("department") instanceof String dept) user.setDepartment(dept.trim());
+        if (payload.get("designation") instanceof String desig) user.setDesignation(desig.trim());
+        if (payload.get("qualification") instanceof String qual) user.setQualification(qual.trim());
+        if (payload.get("specialization") instanceof String spec) user.setSpecialization(spec.trim());
+        if (payload.containsKey("joiningDate") && payload.get("joiningDate") != null && !payload.get("joiningDate").toString().isBlank()) {
             try {
                 user.setJoiningDate(LocalDate.parse(payload.get("joiningDate").toString()));
             } catch (Exception ignored) {}
@@ -119,8 +139,16 @@ public class FacultyManagementService {
         User user = userRepository.findById(facultyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Faculty not found with id: " + facultyId));
 
+        if (user.getRole() != Role.TEACHER) {
+            throw new BadRequestException("User with id " + facultyId + " is not a faculty member");
+        }
+
         if (active != null) user.setActive(active);
         if (status != null) user.setApprovalStatus(status);
+        if (Boolean.FALSE.equals(active) || status == ApprovalStatus.REJECTED) {
+            user.setActive(false);
+            user.setTokenVersion(user.getTokenVersion() + 1);
+        }
 
         User saved = userRepository.save(user);
         auditLogService.logAction(adminEmail, "UPDATE_FACULTY_STATUS", "USER", String.valueOf(user.getId()), "Status updated: active=" + active + ", approval=" + status, null);
@@ -156,6 +184,17 @@ public class FacultyManagementService {
         FacultyDocument saved = facultyDocumentRepository.save(doc);
         auditLogService.logAction(facultyEmail, "UPLOAD_FACULTY_DOCUMENT", "FACULTY_DOC", String.valueOf(saved.getId()), "Uploaded " + doc.getDocumentType() + ": " + doc.getTitle(), null);
         return mapToDocResponse(saved);
+    }
+
+    public List<FacultyDocumentResponse> getMyDocuments(String facultyEmail) {
+        User requester = userRepository.findByEmail(facultyEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + facultyEmail));
+        if (requester.getRole() != Role.TEACHER && requester.getRole() != Role.ADMIN) {
+            throw new ForbiddenException("You are not authorized to access faculty documents");
+        }
+        return facultyDocumentRepository.findByFacultyIdOrderByCreatedAtDesc(requester.getId()).stream()
+                .map(this::mapToDocResponse)
+                .collect(Collectors.toList());
     }
 
     public List<FacultyDocumentResponse> getFacultyDocuments(Long facultyId, String requesterEmail) {

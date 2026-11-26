@@ -16,10 +16,13 @@ import com.lms.exception.ResourceNotFoundException;
 import com.lms.exception.UnauthorizedException;
 import com.lms.repository.UserRepository;
 import com.lms.security.JwtUtils;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
 
 @Service
 public class AuthService {
@@ -27,16 +30,16 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtils jwtUtils;
-
-    @Value("${app.admin.registration-key:ADMIN_SECRET_KEY_2026_GALGOTIAS}")
-    private String adminRegistrationKey;
+    private final TokenRevocationService tokenRevocationService;
 
     public AuthService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
-                       JwtUtils jwtUtils) {
+                       JwtUtils jwtUtils,
+                       TokenRevocationService tokenRevocationService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtils = jwtUtils;
+        this.tokenRevocationService = tokenRevocationService;
     }
 
     @Transactional
@@ -112,47 +115,18 @@ public class AuthService {
 
     @Transactional
     public UserResponse registerAdmin(AdminRegisterRequest request) {
-        if (request.getRegistrationKey() == null || !adminRegistrationKey.equals(request.getRegistrationKey().trim())) {
-            throw new ForbiddenException("Invalid administrator registration key");
-        }
-
-        if (request.getConfirmPassword() != null && !request.getPassword().equals(request.getConfirmPassword())) {
-            throw new BadRequestException("Passwords do not match");
-        }
-
-        String email = request.getEmail().trim().toLowerCase();
-        if (userRepository.existsByEmail(email)) {
-            throw new ConflictException("Email is already registered: " + email);
-        }
-
-        User user = new User(
-                request.getName().trim(),
-                email,
-                passwordEncoder.encode(request.getPassword()),
-                Role.ADMIN
-        );
-        user.setApprovalStatus(ApprovalStatus.APPROVED);
-        user.setActive(true);
-
-        User saved = userRepository.save(user);
-
-        return new UserResponse(
-                saved.getId(),
-                saved.getName(),
-                saved.getEmail(),
-                saved.getRole().name(),
-                saved.getEmployeeId(),
-                saved.getProfessionalId(),
-                saved.getEnrollmentNumber(),
-                saved.getDepartment(),
-                saved.getApprovalStatus().name(),
-                saved.isActive(),
-                saved.getCreatedAt()
-        );
+        throw new ForbiddenException("Public administrator self-registration is disabled. An authorized administrator must create new administrator accounts.");
     }
 
     @Transactional
     public UserResponse createAdminByAdmin(AdminRegisterRequest request) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth != null && auth.isAuthenticated() && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isAdmin) {
+            throw new ForbiddenException("Only authorized administrators can provision new administrator accounts.");
+        }
+
         if (request.getConfirmPassword() != null && !request.getPassword().equals(request.getConfirmPassword())) {
             throw new BadRequestException("Passwords do not match");
         }
@@ -222,6 +196,19 @@ public class AuthService {
                 user.getEnrollmentNumber(),
                 user.getEmployeeId()
         );
+    }
+
+    @Transactional
+    public void logout(String email, String rawToken) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new UnauthorizedException("Invalid user session"));
+
+        String tokenId = jwtUtils.getTokenIdFromToken(rawToken);
+        LocalDateTime expiresAt = jwtUtils.getExpirationFromToken(rawToken);
+        if (tokenId == null || expiresAt == null) {
+            throw new UnauthorizedException("Invalid authentication token");
+        }
+        tokenRevocationService.revokeToken(user.getId(), tokenId, rawToken, expiresAt);
     }
 
     @Transactional

@@ -25,8 +25,8 @@
           <div class="brand-feature-item">
             <div class="brand-feature-icon" style="color: #c084fc; background: rgba(192, 132, 252, 0.15);">🛡️</div>
             <div class="brand-feature-text">
-              <h4>Restricted Server Authorization</h4>
-              <p>Registration requires a server-side registration key to ensure only authorized administrators are provisioned.</p>
+              <h4>Restricted Administrator Authorization</h4>
+              <p>Provisioning requires an active, authenticated Administrator session so unauthorized users cannot create privileged accounts.</p>
             </div>
           </div>
           <div class="brand-feature-item">
@@ -65,7 +65,7 @@
               <span>🏛️ Administrator Credential</span>
             </div>
             <h2 class="auth-card-title">Admin Registration</h2>
-            <p class="auth-card-subtitle">Register a new administrator profile with your server registration key</p>
+            <p class="auth-card-subtitle">Provision a new administrator profile from your active Administrator session</p>
           </div>
 
           <!-- Alert for Errors -->
@@ -76,7 +76,7 @@
           <!-- Notice Alert for Protected Authorization -->
           <div class="alert alert-warning" style="margin-bottom: 1.25rem; font-size: 0.8125rem; display: flex; align-items: flex-start; gap: 0.5rem; border-color: #e9d5ff; background: #faf5ff; color: #581c87;">
             <span>🔒</span>
-            <span><strong>Security Notice:</strong> Administrator registration requires a valid server-side registration key configured on the LMS backend.</span>
+            <span><strong>Security Notice:</strong> Only an existing authenticated Administrator can provision new Administrator accounts via <code>/api/admin/administrators</code>.</span>
           </div>
 
           <!-- Success Alert Container -->
@@ -124,31 +124,8 @@
               <span class="form-error hidden" id="email-error"></span>
             </div>
 
-            <div class="form-group">
-              <label class="form-label required" for="registrationKey">Administrator Registration Key</label>
-              <div style="position: relative;">
-                <input
-                  type="password"
-                  id="registrationKey"
-                  name="registrationKey"
-                  class="form-input"
-                  placeholder="Enter server authorization key"
-                  autocomplete="off"
-                  required
-                />
-                <button
-                  type="button"
-                  id="toggle-key-visibility"
-                  style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 0.9rem; color: var(--text-secondary);"
-                  title="Toggle key visibility"
-                >
-                  👁️
-                </button>
-              </div>
-              <span class="form-error hidden" id="key-error"></span>
-              <span class="text-muted" style="font-size: 0.75rem; margin-top: 0.25rem; display: block;">
-                Supplied by the system administrator or backend configuration.
-              </span>
+            <div class="alert alert-info" style="margin-bottom: 1rem; font-size: 0.82rem;">
+              <span>🔒 Administrator provisioning requires an active authenticated Administrator session.</span>
             </div>
 
             <div class="form-group">
@@ -184,11 +161,8 @@
           </form>
 
           <div class="auth-footer-links">
-            <p>Already an administrator? <a href="/pages/login.html?role=ADMIN">Sign In as Admin</a></p>
-            <p style="margin-top: 0.5rem;">
-              <a href="/pages/register-teacher.html" style="color: #047857; font-weight: 500;">Register as Teacher</a> · 
-              <a href="/pages/register.html" style="color: var(--primary); font-weight: 500;">Register as Student</a>
-            </p>
+            <p><a href="/admin/users.html" style="color: #7c3aed; font-weight: 600;">← Return to User Management</a></p>
+            <p style="margin-top: 0.5rem;"><a href="/admin/dashboard.html">Administrator Dashboard</a></p>
           </div>
         </div>
       </div>
@@ -204,6 +178,8 @@
     <script src="/js/common.js"></script>
     <script>
       document.addEventListener("DOMContentLoaded", () => {
+        if (!window.auth.requireRole("ADMIN")) return;
+
         const baseUrl = window.APP_CONFIG.getApiBaseUrl();
         const apiLabel = document.getElementById("admin-reg-api-label");
         if (apiLabel) {
@@ -213,7 +189,6 @@
         const form = document.getElementById("admin-register-form");
         const nameInput = document.getElementById("name");
         const emailInput = document.getElementById("email");
-        const keyInput = document.getElementById("registrationKey");
         const passwordInput = document.getElementById("password");
         const confirmPasswordInput = document.getElementById("confirmPassword");
         const submitBtn = document.getElementById("admin-register-submit-btn");
@@ -223,33 +198,17 @@
         const errorText = document.getElementById("admin-register-error-text");
         const successCard = document.getElementById("admin-register-success-card");
         const successMessage = document.getElementById("admin-success-message");
-        const toggleKeyBtn = document.getElementById("toggle-key-visibility");
-
-        // Toggle key visibility
-        if (toggleKeyBtn && keyInput) {
-          toggleKeyBtn.addEventListener("click", () => {
-            if (keyInput.type === "password") {
-              keyInput.type = "text";
-              toggleKeyBtn.innerText = "🙈";
-            } else {
-              keyInput.type = "password";
-              toggleKeyBtn.innerText = "👁️";
-            }
-          });
-        }
 
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
           errorAlert.classList.add("hidden");
           document.getElementById("name-error").classList.add("hidden");
           document.getElementById("email-error").classList.add("hidden");
-          document.getElementById("key-error").classList.add("hidden");
           document.getElementById("password-error").classList.add("hidden");
           document.getElementById("confirm-password-error").classList.add("hidden");
 
           const name = nameInput.value.trim();
           const email = emailInput.value.trim();
-          const registrationKey = keyInput.value.trim();
           const password = passwordInput.value;
           const confirmPassword = confirmPasswordInput.value;
 
@@ -275,12 +234,6 @@
             isValid = false;
           }
 
-          if (!registrationKey) {
-            document.getElementById("key-error").innerText = "Administrator registration key is required.";
-            document.getElementById("key-error").classList.remove("hidden");
-            isValid = false;
-          }
-
           if (!password) {
             document.getElementById("password-error").innerText = "Password is required.";
             document.getElementById("password-error").classList.remove("hidden");
@@ -301,16 +254,15 @@
 
           submitBtn.disabled = true;
           btnSpinner.classList.remove("hidden");
-          btnText.innerText = "Registering Administrator...";
+          btnText.innerText = "Provisioning Administrator...";
 
           try {
-            // Secure backend registration
-            const response = await window.api.post("/api/auth/register-admin", {
+            // Authorized backend admin provisioning (ADMIN JWT required)
+            await window.api.post("/api/admin/administrators", {
               name,
               email,
               password,
-              confirmPassword,
-              registrationKey
+              confirmPassword
             });
 
             form.classList.add("hidden");
@@ -318,15 +270,15 @@
             successMessage.innerHTML = `
               Administrator account provisioned successfully for <strong>${window.common.escapeHTML(name)}</strong> (<code>${window.common.escapeHTML(email)}</code>)!
               <br><br>
-              Redirecting to Administrator Sign In in a few seconds...
+              Returning to User Management...
             `;
-            window.common.showToast("Administrator registered successfully! Redirecting...", "success", 4000);
+            window.common.showToast("Administrator provisioned successfully!", "success", 4000);
 
             setTimeout(() => {
-              window.location.href = "/pages/login.html?role=ADMIN&registered=true";
-            }, 1800);
+              window.location.href = "/admin/users.html";
+            }, 1500);
           } catch (err) {
-            errorText.innerText = err.message || "Registration failed. Please verify your details and registration key.";
+            errorText.innerText = err.message || "Provisioning failed. Ensure you are signed in as an Administrator.";
             errorAlert.classList.remove("hidden");
             submitBtn.disabled = false;
             btnSpinner.classList.add("hidden");

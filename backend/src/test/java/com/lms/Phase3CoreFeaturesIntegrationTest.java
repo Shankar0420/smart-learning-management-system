@@ -39,6 +39,12 @@ public class Phase3CoreFeaturesIntegrationTest {
     @Autowired
     private PasswordResetTokenRepository passwordResetTokenRepository;
 
+    @org.springframework.beans.factory.annotation.Value("${app.seed.teacher-password}")
+    private String teacherPassword;
+
+    @org.springframework.beans.factory.annotation.Value("${app.seed.student-password}")
+    private String studentPassword;
+
     private String loginAndGetToken(String email, String password) throws Exception {
         LoginRequest req = new LoginRequest();
         req.setEmail(email);
@@ -56,8 +62,8 @@ public class Phase3CoreFeaturesIntegrationTest {
 
     @Test
     void testStudyMaterialUploadDownloadAndDelete() throws Exception {
-        String teacherToken = loginAndGetToken("teacher@lms.com", "teacher123");
-        String studentToken = loginAndGetToken("student1@lms.com", "student123");
+        String teacherToken = loginAndGetToken("teacher@lms.com", teacherPassword);
+        String studentToken = loginAndGetToken("student1@lms.com", studentPassword);
 
         // 1. Teacher uploads PDF study material to course 1
         MockMultipartFile pdfFile = new MockMultipartFile(
@@ -107,8 +113,8 @@ public class Phase3CoreFeaturesIntegrationTest {
 
     @Test
     void testQuizCreationTrueFalseAndMCQWithPublishAndAttempt() throws Exception {
-        String teacherToken = loginAndGetToken("teacher@lms.com", "teacher123");
-        String studentToken = loginAndGetToken("student1@lms.com", "student123");
+        String teacherToken = loginAndGetToken("teacher@lms.com", teacherPassword);
+        String studentToken = loginAndGetToken("student1@lms.com", studentPassword);
 
         // 1. Teacher creates a Quiz in Course 1
         QuizRequest quizReq = new QuizRequest();
@@ -223,8 +229,8 @@ public class Phase3CoreFeaturesIntegrationTest {
 
     @Test
     void testAssignmentWithSupportingDocAndStudentFileUpload() throws Exception {
-        String teacherToken = loginAndGetToken("teacher@lms.com", "teacher123");
-        String studentToken = loginAndGetToken("student1@lms.com", "student123");
+        String teacherToken = loginAndGetToken("teacher@lms.com", teacherPassword);
+        String studentToken = loginAndGetToken("student1@lms.com", studentPassword);
 
         // 1. Teacher creates assignment with attachment
         MockMultipartFile assignmentDoc = new MockMultipartFile(
@@ -333,7 +339,7 @@ public class Phase3CoreFeaturesIntegrationTest {
         // 6. Login with old password fails
         LoginRequest oldLogin = new LoginRequest();
         oldLogin.setEmail(email);
-        oldLogin.setPassword("student123");
+        oldLogin.setPassword(studentPassword);
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(oldLogin)))
@@ -352,7 +358,7 @@ public class Phase3CoreFeaturesIntegrationTest {
 
     @Test
     void testStudentDashboardEnhancedMetrics() throws Exception {
-        String studentToken = loginAndGetToken("student1@lms.com", "student123");
+        String studentToken = loginAndGetToken("student1@lms.com", studentPassword);
 
         mockMvc.perform(get("/api/student/dashboard")
                         .header("Authorization", "Bearer " + studentToken))
