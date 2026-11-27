@@ -2,17 +2,23 @@ package com.lms.service;
 
 import com.lms.dto.CourseRequest;
 import com.lms.dto.CourseResponse;
+import com.lms.entity.AcademicCalendarEvent;
+import com.lms.entity.Announcement;
 import com.lms.entity.Assignment;
+import com.lms.entity.AssignmentSubmission;
+import com.lms.entity.AttendanceSession;
 import com.lms.entity.Course;
 import com.lms.entity.Lesson;
 import com.lms.entity.Module;
 import com.lms.entity.Quiz;
 import com.lms.entity.QuizQuestion;
 import com.lms.entity.Role;
+import com.lms.entity.StudyMaterial;
 import com.lms.entity.User;
 import com.lms.exception.ForbiddenException;
 import com.lms.exception.ResourceNotFoundException;
 import com.lms.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,7 +45,31 @@ public class CourseService {
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired(required = false)
+    private StudyMaterialRepository studyMaterialRepository;
+
+    @Autowired(required = false)
+    private StudyMaterialBookmarkRepository studyMaterialBookmarkRepository;
+
+    @Autowired(required = false)
+    private AttendanceSessionRepository attendanceSessionRepository;
+
+    @Autowired(required = false)
+    private DiscussionThreadRepository discussionThreadRepository;
+
+    @Autowired(required = false)
+    private AnnouncementRepository announcementRepository;
+
+    @Autowired(required = false)
+    private AcademicCalendarRepository academicCalendarRepository;
+
+    @Autowired(required = false)
+    private CertificateRepository certificateRepository;
+
+    @Autowired(required = false)
+    private FileStorageService fileStorageService;
+
+    @Autowired
     public CourseService(CourseRepository courseRepository,
                          UserRepository userRepository,
                          ModuleRepository moduleRepository,
@@ -178,18 +208,14 @@ public class CourseService {
 
         // Clean deletion of all dependent records to preserve relational integrity
         // 1. Grades
-        gradeRepository.deleteAll(gradeRepository.findAll().stream()
-                .filter(g -> g.getCourse().getId().equals(courseId))
-                .collect(Collectors.toList()));
+        gradeRepository.deleteAll(gradeRepository.findByCourseId(courseId));
 
         // 2. Lesson progress & lessons & modules
         List<Module> modules = moduleRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
         for (Module m : modules) {
             List<Lesson> lessons = lessonRepository.findByModuleOrderByOrderIndexAsc(m);
             for (Lesson l : lessons) {
-                lessonProgressRepository.deleteAll(lessonProgressRepository.findAll().stream()
-                        .filter(lp -> lp.getLesson().getId().equals(l.getId()))
-                        .collect(Collectors.toList()));
+                lessonProgressRepository.deleteAll(lessonProgressRepository.findByLessonId(l.getId()));
                 lessonRepository.delete(l);
             }
             moduleRepository.delete(m);
@@ -198,9 +224,7 @@ public class CourseService {
         // 3. Quizzes, questions, options, attempts
         List<Quiz> quizzes = quizRepository.findByCourseId(courseId);
         for (Quiz q : quizzes) {
-            quizAttemptRepository.deleteAll(quizAttemptRepository.findAll().stream()
-                    .filter(qa -> qa.getQuiz().getId().equals(q.getId()))
-                    .collect(Collectors.toList()));
+            quizAttemptRepository.deleteAll(quizAttemptRepository.findByQuizId(q.getId()));
 
             List<QuizQuestion> questions = quizQuestionRepository.findByQuizId(q.getId());
             for (QuizQuestion qq : questions) {
@@ -210,19 +234,66 @@ public class CourseService {
             quizRepository.delete(q);
         }
 
-        // 4. Assignments & submissions
+        // 4. Assignments & submissions (including uploaded files)
         List<Assignment> assignments = assignmentRepository.findByCourseId(courseId);
         for (Assignment a : assignments) {
-            assignmentSubmissionRepository.deleteAll(assignmentSubmissionRepository.findByAssignmentId(a.getId()));
+            List<AssignmentSubmission> subs = assignmentSubmissionRepository.findByAssignmentId(a.getId());
+            if (fileStorageService != null) {
+                for (AssignmentSubmission s : subs) {
+                    if (s.getSubmissionFileName() != null) {
+                        fileStorageService.deleteFile("submissions", s.getSubmissionFileName());
+                    }
+                }
+                if (a.getAttachmentFileName() != null) {
+                    fileStorageService.deleteFile("assignments", a.getAttachmentFileName());
+                }
+            }
+            assignmentSubmissionRepository.deleteAll(subs);
             assignmentRepository.delete(a);
         }
 
-        // 5. Enrollments
-        enrollmentRepository.deleteAll(enrollmentRepository.findAll().stream()
-                .filter(e -> e.getCourse().getId().equals(courseId))
-                .collect(Collectors.toList()));
+        // 5. Study materials & bookmarks (including uploaded files)
+        if (studyMaterialRepository != null) {
+            List<StudyMaterial> materials = studyMaterialRepository.findByCourseId(courseId);
+            for (StudyMaterial mat : materials) {
+                if (studyMaterialBookmarkRepository != null) {
+                    studyMaterialBookmarkRepository.deleteByMaterialId(mat.getId());
+                }
+                if (fileStorageService != null && mat.getFileName() != null) {
+                    fileStorageService.deleteFile("materials", mat.getFileName());
+                }
+            }
+            studyMaterialRepository.deleteAll(materials);
+        }
 
-        // 6. Delete course
+        // 6. Attendance sessions & records (cascade removes records)
+        if (attendanceSessionRepository != null) {
+            List<AttendanceSession> sessions = attendanceSessionRepository.findByCourseIdOrderBySessionDateDesc(courseId);
+            attendanceSessionRepository.deleteAll(sessions);
+        }
+
+        // 7. Discussion threads & replies (cascade removes replies)
+        if (discussionThreadRepository != null) {
+            discussionThreadRepository.deleteAll(discussionThreadRepository.findByCourseIdOrderByPinnedDescCreatedAtDesc(courseId));
+        }
+
+        // 8. Course announcements, calendar events, and certificates
+        if (announcementRepository != null) {
+            List<Announcement> announcements = announcementRepository.findByCourseIdOrderByCreatedAtDesc(courseId);
+            announcementRepository.deleteAll(announcements);
+        }
+        if (academicCalendarRepository != null) {
+            List<AcademicCalendarEvent> events = academicCalendarRepository.findByCourseId(courseId);
+            academicCalendarRepository.deleteAll(events);
+        }
+        if (certificateRepository != null) {
+            certificateRepository.deleteAll(certificateRepository.findByCourseId(courseId));
+        }
+
+        // 9. Enrollments
+        enrollmentRepository.deleteAll(enrollmentRepository.findByCourseId(courseId));
+
+        // 10. Delete course
         courseRepository.delete(course);
     }
 

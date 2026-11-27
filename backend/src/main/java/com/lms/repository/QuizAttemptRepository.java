@@ -11,6 +11,9 @@ import java.util.List;
 public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> {
 
     @EntityGraph(attributePaths = {"student", "quiz"})
+    List<QuizAttempt> findByQuizId(Long quizId);
+
+    @EntityGraph(attributePaths = {"student", "quiz"})
     List<QuizAttempt> findByQuizIdAndStudentId(Long quizId, Long studentId);
 
     @EntityGraph(attributePaths = {"student", "quiz"})

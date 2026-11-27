@@ -17,5 +17,11 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     @EntityGraph(attributePaths = {"course", "course.teacher"})
     List<Assignment> findByCourseId(Long courseId);
 
+    @EntityGraph(attributePaths = {"course", "course.teacher"})
+    List<Assignment> findByCourseIdIn(List<Long> courseIds);
+
+    @EntityGraph(attributePaths = {"course", "course.teacher"})
+    List<Assignment> findTop10ByOrderByCreatedAtDesc();
+
     long countByCourseIdIn(List<Long> courseIds);
 }

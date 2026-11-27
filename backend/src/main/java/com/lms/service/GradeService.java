@@ -8,11 +8,13 @@ import com.lms.exception.ResourceNotFoundException;
 import com.lms.repository.GradeRepository;
 import com.lms.repository.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
+@Transactional(readOnly = true)
 public class GradeService {
 
     private final GradeRepository gradeRepository;

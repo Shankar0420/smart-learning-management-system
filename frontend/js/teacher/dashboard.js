@@ -392,11 +392,21 @@ async function loadAcademicCalendar() {
 
 window.openAddEventModal = async function() {
   const select = document.getElementById("event-course-select");
+  const user = window.auth?.getUser?.();
+  const isAdmin = user && (user.role === "SUPER_ADMIN" || user.role === "ADMIN");
   if (select) {
     try {
       const courses = await window.api.get("/api/teacher/courses").catch(() => []);
-      select.innerHTML = '<option value="">General (All Students)</option>' +
-        courses.map(c => `<option value="${c.id}">${window.common.escapeHTML(c.title)}</option>`).join("");
+      if (isAdmin) {
+        select.required = false;
+        select.innerHTML = '<option value="">General (All Students)</option>' +
+          courses.map(c => `<option value="${c.id}">${window.common.escapeHTML(c.title)}</option>`).join("");
+      } else {
+        select.required = true;
+        select.innerHTML = courses.length > 0
+          ? '<option value="">Select a course...</option>' + courses.map(c => `<option value="${c.id}">${window.common.escapeHTML(c.title)}</option>`).join("")
+          : '<option value="">No courses yet — create a course first</option>';
+      }
     } catch (e) {}
   }
   const form = document.getElementById("add-calendar-event-form");

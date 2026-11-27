@@ -345,7 +345,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ================= Modals ================= */
+/* ================= Modals & Native Dialogs ================= */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -357,12 +366,14 @@
   z-index: 1000;
   padding: 1rem;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
 }
 
 .modal-overlay.active {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
 }
 
@@ -372,7 +383,7 @@
   box-shadow: var(--shadow-lg);
   width: 100%;
   max-width: 540px;
-  max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   transform: scale(0.96);
@@ -415,6 +426,7 @@
 .modal-body {
   padding: 1.5rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .modal-footer {
@@ -466,7 +478,7 @@
 /* ================= Toast Messages ================= */
 #toast-container {
   position: fixed;
-  bottom: 1.5rem;
+  bottom: 4.75rem;
   right: 1.5rem;
   display: flex;
   flex-direction: column;

@@ -3,7 +3,7 @@
 # NEVER commit real secrets, keys, or database passwords.
 
 server.port=${PORT:8080}
-spring.config.import=optional:file:.env[.properties],optional:file:../.env[.properties]
+spring.config.import=optional:file:.env[.properties],optional:file:../.env[.properties],optional:file:backend/.env[.properties]
 
 # Database
 spring.datasource.url=${DB_URL:jdbc:mariadb://localhost:3306/lms_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true}
@@ -26,6 +26,7 @@ spring.jpa.show-sql=false
 spring.jpa.open-in-view=false
 
 # Multipart File Limits (PPT/PDF/Assignment uploads)
+file.upload-dir=${FILE_UPLOAD_DIR:./uploads}
 spring.servlet.multipart.max-file-size=50MB
 spring.servlet.multipart.max-request-size=50MB
 

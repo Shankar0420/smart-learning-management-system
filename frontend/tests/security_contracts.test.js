@@ -82,6 +82,8 @@ test("frontend pages and modules enforce LMS 3.0 mobile auth and Super Admin con
   const commonJs = fs.readFileSync(path.join(root, "js/common.js"), "utf8");
   assert.match(commonJs, /\/api\/auth\/change-password/);
   assert.match(commonJs, /SUPER_ADMIN:/);
+  assert.match(commonJs, /aria-expanded/);
+  assert.match(commonJs, /bindModalDismiss/);
 });
 
 test("public mirror directory stays synchronized with frontend pages and scripts", () => {

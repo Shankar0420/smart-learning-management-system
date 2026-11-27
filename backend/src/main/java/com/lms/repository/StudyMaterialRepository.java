@@ -1,6 +1,7 @@
 package com.lms.repository;
 
 import com.lms.entity.StudyMaterial;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,6 +15,16 @@ public interface StudyMaterialRepository extends JpaRepository<StudyMaterial, Lo
     List<StudyMaterial> findByCourseIdOrderByCreatedAtDesc(Long courseId);
     List<StudyMaterial> findByCourseIdAndPublishedTrueOrderByCreatedAtDesc(Long courseId);
     List<StudyMaterial> findByCourseIdInAndPublishedTrueOrderByCreatedAtDesc(List<Long> courseIds);
+
+    @EntityGraph(attributePaths = {"course", "uploadedBy"})
+    List<StudyMaterial> findTop5ByCourseIdInAndPublishedTrueOrderByCreatedAtDesc(List<Long> courseIds);
+
+    @EntityGraph(attributePaths = {"course", "uploadedBy"})
+    List<StudyMaterial> findTop10ByOrderByCreatedAtDesc();
+
+    @Query("SELECT COALESCE(SUM(m.fileSize), 0) FROM StudyMaterial m")
+    long sumTotalFileSize();
+
     List<StudyMaterial> findByUploadedByIdOrderByCreatedAtDesc(Long teacherId);
     List<StudyMaterial> findByUploadedById(Long teacherId);
     long countByCourseId(Long courseId);

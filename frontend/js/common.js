@@ -112,12 +112,72 @@ function renderErrorState(container, message = "Unable to load data", retryFn = 
 }
 
 /**
- * Modal Open & Close Utilities
+ * Modal Open & Close Utilities (with backdrop light-dismiss & Escape handling)
  */
+const modalInvokers = new WeakMap();
+
+/**
+ * Global Escape Dismiss Handler (works on both auth/landing and dashboard pages)
+ */
+function ensureGlobalEscapeHandler() {
+  if (typeof document === "undefined" || document.documentElement.dataset.lmsEscBound) return;
+  document.documentElement.dataset.lmsEscBound = "true";
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const activeModals = document.querySelectorAll(".modal-overlay.active");
+    if (activeModals.length > 0) {
+      const topModal = activeModals[activeModals.length - 1];
+      if (topModal.id) closeModal(topModal.id);
+      return;
+    }
+    const gulWin = document.getElementById("gul-buddy-window");
+    if (gulWin && gulWin.classList.contains("active")) {
+      closeGulBuddy();
+      return;
+    }
+    const openSidebar = document.getElementById("dashboard-sidebar");
+    const activeOverlay = document.getElementById("sidebar-overlay");
+    if (openSidebar && openSidebar.classList.contains("mobile-open")) {
+      openSidebar.classList.remove("mobile-open");
+      if (activeOverlay) activeOverlay.classList.remove("active");
+      const toggleBtn = document.getElementById("mobile-toggle-btn");
+      if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "false");
+      toggleBtn?.focus();
+    }
+  });
+}
+
+function bindModalDismiss(modal) {
+  if (!modal || modal.dataset.dismissBound === "true") return;
+  modal.dataset.dismissBound = "true";
+  let pressedBackdrop = false;
+
+  modal.addEventListener("pointerdown", (event) => {
+    pressedBackdrop = event.target === modal;
+  });
+  modal.addEventListener("pointerup", (event) => {
+    if (pressedBackdrop && event.target === modal) {
+      closeModal(modal.id);
+    }
+    pressedBackdrop = false;
+  });
+}
+
 function openModal(modalId) {
+  ensureGlobalEscapeHandler();
   const modal = document.getElementById(modalId);
   if (modal) {
+    bindModalDismiss(modal);
+    if (document.activeElement instanceof HTMLElement && !modal.contains(document.activeElement)) {
+      modalInvokers.set(modal, document.activeElement);
+    }
+    modal.inert = false;
+    modal.removeAttribute("aria-hidden");
     modal.classList.add("active");
+    const firstFocusable = modal.querySelector("input, select, textarea, button:not(.modal-close)");
+    if (firstFocusable instanceof HTMLElement) {
+      firstFocusable.focus();
+    }
   }
 }
 
@@ -125,6 +185,12 @@ function closeModal(modalId) {
   const modal = document.getElementById(modalId);
   if (modal) {
     modal.classList.remove("active");
+    modal.inert = true;
+    modal.setAttribute("aria-hidden", "true");
+    const invoker = modalInvokers.get(modal);
+    if (invoker && document.contains(invoker)) {
+      invoker.focus();
+    }
   }
 }
 
@@ -240,7 +306,7 @@ function initDashboardLayout(role, activePageKey) {
     headerContainer.innerHTML = `
       <header class="dashboard-header">
         <div class="header-left">
-          <button class="mobile-menu-btn" id="mobile-toggle-btn" aria-label="Toggle Navigation">
+          <button class="mobile-menu-btn" id="mobile-toggle-btn" aria-label="Toggle Navigation" aria-controls="dashboard-sidebar" aria-expanded="false">
             ☰
           </button>
           <div class="header-title-wrap">
@@ -300,17 +366,30 @@ function initDashboardLayout(role, activePageKey) {
   const sidebar = document.getElementById("dashboard-sidebar");
   const overlay = document.getElementById("sidebar-overlay");
 
+  const setMobileDrawerOpen = (isOpen) => {
+    if (!sidebar || !overlay) return;
+    sidebar.classList.toggle("mobile-open", isOpen);
+    overlay.classList.toggle("active", isOpen);
+    if (mobileBtn) {
+      mobileBtn.setAttribute("aria-expanded", String(isOpen));
+    }
+  };
+
   if (mobileBtn && sidebar && overlay) {
     mobileBtn.addEventListener("click", () => {
-      sidebar.classList.toggle("mobile-open");
-      overlay.classList.toggle("active");
+      setMobileDrawerOpen(!sidebar.classList.contains("mobile-open"));
     });
 
     overlay.addEventListener("click", () => {
-      sidebar.classList.remove("mobile-open");
-      overlay.classList.remove("active");
+      setMobileDrawerOpen(false);
+    });
+
+    sidebar.querySelectorAll("a.nav-link").forEach((link) => {
+      link.addEventListener("click", () => setMobileDrawerOpen(false));
     });
   }
+
+  ensureGlobalEscapeHandler();
 
   // Inject Backend API Config Modal once into DOM
   injectApiConfigModal();
@@ -370,6 +449,13 @@ function injectGulBuddyWidget() {
 }
 
 function openGulBuddy() {
+  const openSidebar = document.getElementById("dashboard-sidebar");
+  const activeOverlay = document.getElementById("sidebar-overlay");
+  if (openSidebar && openSidebar.classList.contains("mobile-open")) {
+    openSidebar.classList.remove("mobile-open");
+    if (activeOverlay) activeOverlay.classList.remove("active");
+    document.getElementById("mobile-toggle-btn")?.setAttribute("aria-expanded", "false");
+  }
   const win = document.getElementById("gul-buddy-window");
   if (win) {
     win.classList.add("active");
@@ -463,11 +549,11 @@ function injectApiConfigModal() {
   if (document.getElementById("api-config-modal")) return;
 
   const modalHtml = `
-    <div class="modal-overlay" id="api-config-modal">
+    <div class="modal-overlay" id="api-config-modal" aria-hidden="true" inert>
       <div class="modal-container">
         <div class="modal-header">
           <h3 class="modal-title">Backend API Configuration</h3>
-          <button class="modal-close" onclick="closeModal('api-config-modal')">&times;</button>
+          <button type="button" class="modal-close" aria-label="Close configuration dialog" onclick="window.common.closeModal('api-config-modal')">&times;</button>
         </div>
         <div class="modal-body">
           <div class="form-group">
@@ -508,6 +594,11 @@ function injectApiConfigModal() {
 }
 
 function openApiConfigModal() {
+  injectApiConfigModal();
+  const input = document.getElementById("cfg-backend-url");
+  if (input && window.APP_CONFIG?.getApiBaseUrl) {
+    input.value = window.APP_CONFIG.getApiBaseUrl();
+  }
   openModal("api-config-modal");
 }
 

@@ -23,5 +23,11 @@ public interface GradeRepository extends JpaRepository<Grade, Long> {
     List<Grade> findByCourseTeacherId(@Param("teacherId") Long teacherId);
 
     @EntityGraph(attributePaths = {"student", "course"})
+    List<Grade> findByCourseId(Long courseId);
+
+    @EntityGraph(attributePaths = {"student", "course"})
+    List<Grade> findTop10ByOrderByCreatedAtDesc();
+
+    @EntityGraph(attributePaths = {"student", "course"})
     List<Grade> findAll();
 }

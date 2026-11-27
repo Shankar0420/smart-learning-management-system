@@ -16,5 +16,8 @@ public interface DiscussionThreadRepository extends JpaRepository<DiscussionThre
 
     @EntityGraph(attributePaths = {"author", "course", "replies", "replies.author"})
     Optional<DiscussionThread> findWithRepliesById(Long id);
+
+    @EntityGraph(attributePaths = {"author", "course"})
+    List<DiscussionThread> findTop10ByOrderByCreatedAtDesc();
 }
 

@@ -115,9 +115,7 @@ public class LessonService {
         }
 
         // Clean dependent progress records
-        lessonProgressRepository.deleteAll(lessonProgressRepository.findAll().stream()
-                .filter(lp -> lp.getLesson().getId().equals(lessonId))
-                .collect(Collectors.toList()));
+        lessonProgressRepository.deleteAll(lessonProgressRepository.findByLessonId(lessonId));
 
         lessonRepository.delete(lesson);
     }

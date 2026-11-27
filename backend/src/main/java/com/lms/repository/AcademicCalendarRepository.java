@@ -17,5 +17,9 @@ public interface AcademicCalendarRepository extends JpaRepository<AcademicCalend
     List<AcademicCalendarEvent> findByOrderByStartDateAsc();
 
     List<AcademicCalendarEvent> findByCourseIdOrderByStartDateAsc(Long courseId);
+
+    List<AcademicCalendarEvent> findByCourseIsNullOrderByStartDateAsc();
+
+    List<AcademicCalendarEvent> findByCourseId(Long courseId);
 }
 

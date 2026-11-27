@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 @Service
+@Transactional(readOnly = true)
 public class LessonProgressService {
 
     private final LessonProgressRepository lessonProgressRepository;

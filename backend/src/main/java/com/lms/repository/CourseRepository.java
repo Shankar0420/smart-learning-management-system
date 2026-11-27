@@ -4,6 +4,7 @@ import com.lms.entity.Course;
 import com.lms.entity.User;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -26,6 +27,9 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
     @EntityGraph(attributePaths = {"teacher"})
     Optional<Course> findById(Long id);
+
+    @Query("SELECT c.id FROM Course c")
+    List<Long> findAllIds();
 
     long countByTeacher(User teacher);
 }

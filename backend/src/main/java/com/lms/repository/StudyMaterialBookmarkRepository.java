@@ -13,5 +13,6 @@ public interface StudyMaterialBookmarkRepository extends JpaRepository<StudyMate
     Optional<StudyMaterialBookmark> findByUserIdAndMaterialId(Long userId, Long materialId);
     boolean existsByUserIdAndMaterialId(Long userId, Long materialId);
     void deleteByUserIdAndMaterialId(Long userId, Long materialId);
+    void deleteByMaterialId(Long materialId);
 }
 

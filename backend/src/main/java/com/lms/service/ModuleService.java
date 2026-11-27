@@ -111,9 +111,7 @@ public class ModuleService {
         // Clean deletion of lessons & their progress
         List<Lesson> lessons = lessonRepository.findByModuleOrderByOrderIndexAsc(module);
         for (Lesson l : lessons) {
-            lessonProgressRepository.deleteAll(lessonProgressRepository.findAll().stream()
-                    .filter(lp -> lp.getLesson().getId().equals(l.getId()))
-                    .collect(Collectors.toList()));
+            lessonProgressRepository.deleteAll(lessonProgressRepository.findByLessonId(l.getId()));
             lessonRepository.delete(l);
         }
 

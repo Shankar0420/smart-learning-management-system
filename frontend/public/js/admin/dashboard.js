@@ -518,12 +518,12 @@ function renderMiniTable(container, rows, headers, rowMapper, emptyText) {
 async function loadAcademicCalendarEvents() {
   const container = document.getElementById("cc-calendar-container");
   try {
-    const events = await window.api.get("/api/academic-calendar").catch(() => []);
+    const events = await window.api.get("/api/calendar/events");
     renderMiniTable(container, Array.isArray(events) ? events : [], ["Event", "Type", "Date"], ev => [
       ev.title || ev.eventTitle, ev.eventType || ev.category || "-", window.common.formatDate(ev.eventDate || ev.startDate)
     ], "No academic calendar events scheduled.");
   } catch (e) {
-    container.innerHTML = `<p class="text-muted" style="padding: 1rem;">Calendar events unavailable.</p>`;
+    container.innerHTML = `<p class="text-danger" style="padding: 1rem;">Unable to load academic calendar events (${window.common.escapeHTML(e.message || "Error")}).</p>`;
   }
 }
 

@@ -51,9 +51,7 @@ public class FacultyManagementService {
     }
 
     public List<FacultyProfileResponse> getAllFaculty(String department, String search) {
-        List<User> facultyList = userRepository.findAll().stream()
-                .filter(u -> u.getRole() == Role.TEACHER)
-                .collect(Collectors.toList());
+        List<User> facultyList = userRepository.findByRole(Role.TEACHER);
 
         if (department != null && !department.isBlank()) {
             facultyList = facultyList.stream()

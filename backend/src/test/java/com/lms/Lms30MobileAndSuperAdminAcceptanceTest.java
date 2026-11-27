@@ -358,12 +358,22 @@ public class Lms30MobileAndSuperAdminAcceptanceTest {
                 "/api/admin/security-alerts",
                 "/api/admin/audit-logs",
                 "/api/admin/system/backup-status",
-                "/api/admin/system/health"
+                "/api/admin/system/health",
+                "/api/academic-calendar",
+                "/api/calendar/events"
         };
         for (String ep : endpoints) {
             mockMvc.perform(get(ep).header("Authorization", "Bearer " + superAdminJwt))
                     .andExpect(status().isOk());
         }
+
+        // 5. Verify unknown endpoint returns clean 404 (not 500) and method mismatch returns 405
+        mockMvc.perform(get("/api/nonexistent-audit-route")
+                        .header("Authorization", "Bearer " + superAdminJwt))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/health")
+                        .header("Authorization", "Bearer " + superAdminJwt))
+                .andExpect(status().isMethodNotAllowed());
     }
 
     private String login(String mobileNumber, String password, boolean rememberMe) throws Exception {

@@ -242,9 +242,7 @@ public class StudyMaterialService {
                     .map(Course::getId)
                     .collect(Collectors.toList());
         } else {
-            courseIds = courseRepository.findAll().stream()
-                    .map(Course::getId)
-                    .collect(Collectors.toList());
+            courseIds = courseRepository.findAllIds();
         }
 
         if (courseIds.isEmpty()) {
@@ -333,7 +331,8 @@ public class StudyMaterialService {
             throw new ForbiddenException("You are not authorized to delete this study material");
         }
 
-        // Delete physical file
+        // Clean dependent bookmarks and physical file
+        bookmarkRepository.deleteByMaterialId(materialId);
         fileStorageService.deleteFile("materials", material.getFileName());
         studyMaterialRepository.delete(material);
     }

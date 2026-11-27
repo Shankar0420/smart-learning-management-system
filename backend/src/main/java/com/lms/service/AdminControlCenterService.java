@@ -101,80 +101,76 @@ public class AdminControlCenterService {
         overview.put("totalAnnouncements", announcementRepository.count());
         overview.put("totalFacultyDocuments", facultyDocumentRepository.count());
 
-        // Top recent academic items for unified Control Center supervision
-        overview.put("recentMaterials", studyMaterialRepository.findAll().stream()
-                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
-                .limit(10)
-                .map(m -> Map.of(
+        // Top recent academic items for unified Control Center supervision (null-safe map entries)
+        overview.put("recentMaterials", studyMaterialRepository.findTop10ByOrderByCreatedAtDesc().stream()
+                .map(m -> nullableMap(
                         "id", m.getId(),
                         "title", m.getTitle(),
-                        "courseTitle", m.getCourse().getTitle(),
+                        "courseTitle", m.getCourse() != null ? m.getCourse().getTitle() : null,
                         "fileType", m.getFileType(),
                         "published", m.isPublished(),
                         "uploadedBy", m.getUploadedBy() != null ? m.getUploadedBy().getName() : "Faculty",
                         "createdAt", m.getCreatedAt()
                 )).toList());
 
-        overview.put("recentQuizzes", quizRepository.findAll().stream()
-                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
-                .limit(10)
-                .map(q -> Map.of(
+        overview.put("recentQuizzes", quizRepository.findTop10ByOrderByCreatedAtDesc().stream()
+                .map(q -> nullableMap(
                         "id", q.getId(),
                         "title", q.getTitle(),
-                        "courseTitle", q.getCourse().getTitle(),
+                        "courseTitle", q.getCourse() != null ? q.getCourse().getTitle() : null,
                         "totalMarks", q.getTotalMarks(),
                         "active", q.isActive(),
                         "createdAt", q.getCreatedAt()
                 )).toList());
 
-        overview.put("recentAssignments", assignmentRepository.findAll().stream()
-                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
-                .limit(10)
-                .map(a -> Map.of(
+        overview.put("recentAssignments", assignmentRepository.findTop10ByOrderByCreatedAtDesc().stream()
+                .map(a -> nullableMap(
                         "id", a.getId(),
                         "title", a.getTitle(),
-                        "courseTitle", a.getCourse().getTitle(),
+                        "courseTitle", a.getCourse() != null ? a.getCourse().getTitle() : null,
                         "maxMarks", a.getMaxMarks(),
                         "deadline", a.getDeadline()
                 )).toList());
 
-        overview.put("recentAttendanceSessions", attendanceSessionRepository.findAll().stream()
-                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
-                .limit(10)
-                .map(s -> Map.of(
+        overview.put("recentAttendanceSessions", attendanceSessionRepository.findTop10ByOrderByCreatedAtDesc().stream()
+                .map(s -> nullableMap(
                         "id", s.getId(),
-                        "courseTitle", s.getCourse().getTitle(),
-                        "teacherName", s.getTeacher().getName(),
+                        "courseTitle", s.getCourse() != null ? s.getCourse().getTitle() : null,
+                        "teacherName", s.getTeacher() != null ? s.getTeacher().getName() : null,
                         "sessionDate", s.getSessionDate(),
                         "topic", s.getTopic()
                 )).toList());
 
-        overview.put("recentGrades", gradeRepository.findAll().stream()
-                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
-                .limit(10)
-                .map(g -> Map.of(
+        overview.put("recentGrades", gradeRepository.findTop10ByOrderByCreatedAtDesc().stream()
+                .map(g -> nullableMap(
                         "id", g.getId(),
-                        "studentName", g.getStudent().getName(),
-                        "studentMobile", g.getStudent().getMobileNumber(),
-                        "courseTitle", g.getCourse().getTitle(),
+                        "studentName", g.getStudent() != null ? g.getStudent().getName() : null,
+                        "studentMobile", g.getStudent() != null ? g.getStudent().getMobileNumber() : null,
+                        "courseTitle", g.getCourse() != null ? g.getCourse().getTitle() : null,
                         "marks", g.getMarks(),
                         "totalMarks", g.getTotalMarks()
                 )).toList());
 
-        overview.put("recentDiscussions", discussionThreadRepository.findAll().stream()
-                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
-                .limit(10)
-                .map(t -> Map.of(
+        overview.put("recentDiscussions", discussionThreadRepository.findTop10ByOrderByCreatedAtDesc().stream()
+                .map(t -> nullableMap(
                         "id", t.getId(),
                         "title", t.getTitle(),
-                        "courseId", t.getCourse().getId(),
-                        "courseTitle", t.getCourse().getTitle(),
-                        "authorName", t.getAuthor().getName(),
+                        "courseId", t.getCourse() != null ? t.getCourse().getId() : null,
+                        "courseTitle", t.getCourse() != null ? t.getCourse().getTitle() : null,
+                        "authorName", t.getAuthor() != null ? t.getAuthor().getName() : null,
                         "pinned", t.isPinned(),
                         "createdAt", t.getCreatedAt()
                 )).toList());
 
         return overview;
+    }
+
+    private Map<String, Object> nullableMap(Object... keyValues) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < keyValues.length; i += 2) {
+            map.put(String.valueOf(keyValues[i]), keyValues[i + 1]);
+        }
+        return map;
     }
 
     public Map<String, Object> getBackupStatus() {

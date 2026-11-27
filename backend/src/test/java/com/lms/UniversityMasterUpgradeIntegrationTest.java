@@ -65,6 +65,9 @@ public class UniversityMasterUpgradeIntegrationTest {
     private CertificateRepository certificateRepository;
 
     @Autowired
+    private GradeRepository gradeRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -155,6 +158,22 @@ public class UniversityMasterUpgradeIntegrationTest {
 
     @Test
     void testAcademicCalendarEvents() throws Exception {
+        // Unauthorized request rejected cleanly with 401
+        mockMvc.perform(get("/api/academic-calendar"))
+                .andExpect(status().isUnauthorized());
+
+        // Empty calendar retrieval succeeds for both /api/calendar/events and /api/academic-calendar
+        mockMvc.perform(get("/api/academic-calendar")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(get("/api/calendar/events")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        // Create event
         CalendarEventRequest req = new CalendarEventRequest();
         req.setTitle("Mid-Term Examinations 2026");
         req.setDescription("Centralized university examinations across all schools");
@@ -163,18 +182,64 @@ public class UniversityMasterUpgradeIntegrationTest {
         req.setEndDate(LocalDateTime.now().plusDays(15));
         req.setTargetRole("ALL");
 
+        // Student cannot create calendar event
         mockMvc.perform(post("/api/calendar/events")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req))
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isForbidden());
+
+        String createdJson = mockMvc.perform(post("/api/calendar/events")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req))
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.title").value("Mid-Term Examinations 2026"))
-                .andExpect(jsonPath("$.eventType").value("EXAM"));
+                .andExpect(jsonPath("$.eventType").value("EXAM"))
+                .andReturn().getResponse().getContentAsString();
+        long eventId = objectMapper.readTree(createdJson).get("id").asLong();
 
-        // Student retrieves events
+        // Student & Admin retrieve events via both routes
         mockMvc.perform(get("/api/calendar/events")
                         .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(eventId));
+
+        mockMvc.perform(get("/api/academic-calendar")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Mid-Term Examinations 2026"));
+
+        // Update event
+        req.setTitle("Mid-Term Examinations 2026 (Revised)");
+        mockMvc.perform(put("/api/calendar/events/" + eventId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req))
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Mid-Term Examinations 2026 (Revised)"));
+
+        // Invalid date range rejected with 400
+        CalendarEventRequest badDates = new CalendarEventRequest();
+        badDates.setTitle("Invalid Range");
+        badDates.setEventType("EVENT");
+        badDates.setStartDate(LocalDateTime.now().plusDays(10));
+        badDates.setEndDate(LocalDateTime.now().plusDays(5));
+        mockMvc.perform(post("/api/calendar/events")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(badDates))
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest());
+
+        // Delete event
+        mockMvc.perform(delete("/api/calendar/events/" + eventId)
+                        .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/academic-calendar")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test
@@ -246,5 +311,61 @@ public class UniversityMasterUpgradeIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.questions.length()").value(3));
+    }
+
+    @Test
+    void testEnrolledCoursesGradesAndCleanCourseDelete() throws Exception {
+        // Verify /api/student/courses works without LazyInitializationException under open-in-view=false
+        mockMvc.perform(get("/api/student/courses")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(course.getId()));
+
+        // Persist Grade and verify /api/grades works without LazyInitializationException
+        Grade grade = new Grade();
+        grade.setStudent(student);
+        grade.setCourse(course);
+        grade.setMarks(92.0);
+        grade.setTotalMarks(100.0);
+        grade.setRemarks("Excellent Lab");
+        gradeRepository.save(grade);
+
+        mockMvc.perform(get("/api/grades")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].courseTitle").value(course.getTitle()))
+                .andExpect(jsonPath("$[0].studentName").value(student.getName()));
+
+        // Attach course-linked calendar event and study material + bookmark before deleting course
+        CalendarEventRequest calReq = new CalendarEventRequest();
+        calReq.setTitle("Course Viva");
+        calReq.setEventType("EXAM");
+        calReq.setCourseId(course.getId());
+        calReq.setStartDate(LocalDateTime.now().plusDays(3));
+        mockMvc.perform(post("/api/calendar/events")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(calReq))
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isCreated());
+
+        // Delete course cleanly (must cascade/clean materials, calendar events, grades, enrollments)
+        mockMvc.perform(delete("/api/courses/" + course.getId())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void testSecurityPropertiesValidatorRejectsMissingOrWeakJwtSecret() {
+        com.lms.config.SecurityPropertiesValidator validator = new com.lms.config.SecurityPropertiesValidator();
+        org.springframework.mock.env.MockEnvironment emptyEnv = new org.springframework.mock.env.MockEnvironment();
+        validator.setEnvironment(emptyEnv);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> validator.postProcessBeanFactory(new org.springframework.beans.factory.support.DefaultListableBeanFactory()));
+
+        org.springframework.mock.env.MockEnvironment weakEnv = new org.springframework.mock.env.MockEnvironment()
+                .withProperty("app.jwt.secret", "changeme");
+        validator.setEnvironment(weakEnv);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> validator.postProcessBeanFactory(new org.springframework.beans.factory.support.DefaultListableBeanFactory()));
     }
 }

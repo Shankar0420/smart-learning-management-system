@@ -154,9 +154,7 @@ public class QuizService {
         }
 
         // Clean attempts
-        quizAttemptRepository.deleteAll(quizAttemptRepository.findAll().stream()
-                .filter(qa -> qa.getQuiz().getId().equals(quizId))
-                .collect(Collectors.toList()));
+        quizAttemptRepository.deleteAll(quizAttemptRepository.findByQuizId(quizId));
 
         // Clean questions and options
         List<QuizQuestion> questions = quizQuestionRepository.findByQuizId(quizId);
@@ -376,9 +374,7 @@ public class QuizService {
             attempts = quizAttemptRepository.findByQuizIdAndStudentId(quizId, user.getId());
         } else {
             // Only the course's owning teacher or admin can view attempts for this quiz
-            attempts = quizAttemptRepository.findAll().stream()
-                    .filter(a -> a.getQuiz().getId().equals(quizId))
-                    .collect(Collectors.toList());
+            attempts = quizAttemptRepository.findByQuizId(quizId);
         }
 
         return attempts.stream()

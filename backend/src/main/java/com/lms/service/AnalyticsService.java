@@ -139,14 +139,12 @@ public class AnalyticsService {
 
     public Map<String, Object> getAdminAnalytics() {
         long totalUsers = userRepository.count();
-        long totalStudents = userRepository.findAll().stream().filter(u -> u.getRole() == Role.STUDENT).count();
-        long totalFaculty = userRepository.findAll().stream().filter(u -> u.getRole() == Role.TEACHER).count();
+        long totalStudents = userRepository.countByRole(Role.STUDENT);
+        long totalFaculty = userRepository.countByRole(Role.TEACHER);
         long totalCourses = courseRepository.count();
         long totalMaterials = studyMaterialRepository.count();
 
-        long storageBytes = studyMaterialRepository.findAll().stream()
-                .mapToLong(StudyMaterial::getFileSize)
-                .sum();
+        long storageBytes = studyMaterialRepository.sumTotalFileSize();
         double storageMB = Math.round((storageBytes / (1024.0 * 1024.0)) * 100.0) / 100.0;
 
         Map<String, Object> stats = new HashMap<>();

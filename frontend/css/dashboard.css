@@ -167,7 +167,7 @@
 
 /* Top Header */
 .dashboard-header {
-  height: var(--header-height);
+  min-height: var(--header-height);
   background-color: var(--bg-card);
   border-bottom: 1px solid var(--border-color);
   display: flex;
@@ -296,7 +296,7 @@
 
 /* Page Body */
 .dashboard-content {
-  padding: 2rem;
+  padding: 2rem 2rem 5.5rem;
   flex: 1;
   max-width: 1380px;
   width: 100%;
@@ -628,9 +628,9 @@
   bottom: 24px;
   right: 24px;
   width: 440px;
-  max-width: calc(100vw - 32px);
+  max-width: calc(100dvw - 24px);
   height: 620px;
-  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
   background: #ffffff;
   border-radius: 16px;
   border: 1px solid var(--border-color);

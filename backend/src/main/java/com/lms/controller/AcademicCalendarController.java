@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/calendar")
+@RequestMapping({"/api/calendar", "/api/academic-calendar"})
 public class AcademicCalendarController {
 
     private final AcademicCalendarService calendarService;
@@ -24,12 +24,12 @@ public class AcademicCalendarController {
         this.calendarService = calendarService;
     }
 
-    @GetMapping("/events")
+    @GetMapping({"", "/events"})
     public ResponseEntity<List<CalendarEventResponse>> getEvents(@AuthenticationPrincipal UserDetails userDetails) {
         return ResponseEntity.ok(calendarService.getEventsForUser(userDetails.getUsername()));
     }
 
-    @PostMapping("/events")
+    @PostMapping({"", "/events"})
     @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<CalendarEventResponse> createEvent(
             @Valid @RequestBody CalendarEventRequest request,
@@ -38,7 +38,16 @@ public class AcademicCalendarController {
         return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
 
-    @DeleteMapping("/events/{id}")
+    @PutMapping({"/{id}", "/events/{id}"})
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
+    public ResponseEntity<CalendarEventResponse> updateEvent(
+            @PathVariable Long id,
+            @Valid @RequestBody CalendarEventRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(calendarService.updateEvent(id, request, userDetails.getUsername()));
+    }
+
+    @DeleteMapping({"/{id}", "/events/{id}"})
     @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<MessageResponse> deleteEvent(
             @PathVariable Long id,

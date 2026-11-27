@@ -86,14 +86,10 @@ public class DashboardService {
 
         long availableMaterialsCount = enrolledCourseIds.isEmpty() ? 0 : studyMaterialRepository.countByCourseIdInAndPublishedTrue(enrolledCourseIds);
 
-        long publishedQuizzesCount = enrolledCourseIds.isEmpty() ? 0 : quizRepository.findAll().stream()
-                .filter(q -> enrolledCourseIds.contains(q.getCourse().getId()) && q.isActive())
-                .count();
+        long publishedQuizzesCount = enrolledCourseIds.isEmpty() ? 0 : quizRepository.countByCourseIdInAndActiveTrue(enrolledCourseIds);
 
         List<com.lms.entity.Assignment> allEnrolledAssignments = enrolledCourseIds.isEmpty() ? new ArrayList<>() :
-                assignmentRepository.findAll().stream()
-                        .filter(a -> enrolledCourseIds.contains(a.getCourse().getId()))
-                        .collect(Collectors.toList());
+                assignmentRepository.findByCourseIdIn(enrolledCourseIds);
 
         long totalAssignmentsCount = allEnrolledAssignments.size();
 
@@ -130,7 +126,7 @@ public class DashboardService {
 
         // Upcoming assignments with submission status
         List<StudentDashboardResponse.UpcomingAssignmentItem> upcoming = allEnrolledAssignments.stream()
-                .sorted(java.util.Comparator.comparing(com.lms.entity.Assignment::getDeadline))
+                .sorted(java.util.Comparator.comparing(com.lms.entity.Assignment::getDeadline, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
                 .limit(5)
                 .map(a -> {
                     Optional<com.lms.entity.AssignmentSubmission> subOpt = studentSubmissions.stream()
@@ -171,10 +167,8 @@ public class DashboardService {
 
         // Recent study materials (published only)
         if (!enrolledCourseIds.isEmpty()) {
-            List<StudentDashboardResponse.RecentMaterialItem> recentMats = studyMaterialRepository.findAll().stream()
-                    .filter(m -> m.isPublished() && enrolledCourseIds.contains(m.getCourse().getId()))
-                    .sorted((m1, m2) -> m2.getCreatedAt().compareTo(m1.getCreatedAt()))
-                    .limit(5)
+            List<StudentDashboardResponse.RecentMaterialItem> recentMats = studyMaterialRepository
+                    .findTop5ByCourseIdInAndPublishedTrueOrderByCreatedAtDesc(enrolledCourseIds).stream()
                     .map(m -> new StudentDashboardResponse.RecentMaterialItem(
                             m.getId(),
                             m.getTitle(),
