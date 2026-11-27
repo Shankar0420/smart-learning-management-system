@@ -133,3 +133,12 @@ Pre-audit SQL dump (`/Users/shankarchaudhary/.gemini/antigravity/brain/f3e62d82-
 | `docs/SECURITY_AUDIT_REPORT.md` | Updated concurrency constraint, MIME/payload/`nosniff`/`413`, and dashboard filtering notes | **Updated & Aligned** |
 | `docs/TESTING_REPORT.md` | Updated `ResourceOwnershipAndAssessmentSecurityIntegrationTest` (`6 -> 9`), `SecurityHardeningAndRevocationIntegrationTest` (`5 -> 6`), and total (`75 -> 79`) | **Updated & Aligned** |
 | `docs/JDBC_VERIFICATION_REPORT.md` | Added `V7` `uk_quiz_student` check and preserved `8` courses / `4` submissions / `4` quiz attempts summary | **Updated & Aligned** |
+
+---
+
+## 10. Galgotias LMS 3.0 Upgrade Addendum (`2026-11-27`)
+
+Following user authorization, `lms_db` underwent the clean reset (`reset_lms_3_0.sql` + `21` legacy uploads archived to `backups/pre_reset_uploads_20261127/`) and `V8__lms_3_0_mobile_auth_and_super_admin.sql` upgrade:
+- **Backend (`84/84` tests across `16` suites + `target/lms-backend-1.0.0.jar`)**: Verified 10-digit mobile authentication, nullable optional email, single protected `SUPER_ADMIN` (`9905340058`, concurrent 2-thread setup lock, permanent post-setup lock, tamper/deactivation blocks), pending/rejected gating, `Student ID`/`Teacher ID = mobileNumber`, manual-verified recovery queue, failed-login security alerts, and 20-module Control Center APIs.
+- **Frontend (`8/8` Node tests + `28`-page Vite bundle in `154ms`)**: Verified mobile auth pages, one-time Super Admin setup page (`register-admin.html` with zero hardcoded `9905340058`), 20-module Control Center dashboard & directory, Change Password dialog, and `frontend/public/` byte-for-byte sync.
+- **Live MariaDB (`28` tables, `42` FKs, `0` users)**: Verified E2E + JVM restart persistence on disposable clone `lms_db_e2e_verify` (including SQL `UNIQUE` rejections on duplicate `mobile_number` and `super_admin_singleton`), plus live `lms_db` `HIBERNATE_DDL_AUTO=validate` boot (`/api/health` -> `200 UP`, `/api/auth/super-admin/status` -> `{"initialized":false}`, `0` users preserved for manual setup, `0` files in `backend/uploads/`).

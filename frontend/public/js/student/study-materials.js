@@ -8,7 +8,7 @@ let selectedSemester = "";
 let allMaterials = [];
 
 document.addEventListener("DOMContentLoaded", async () => {
-  if (!window.auth.requireAuth(["STUDENT", "TEACHER", "ADMIN"])) return;
+  if (!window.auth.requireAuth(["STUDENT", "TEACHER", "ADMIN", "SUPER_ADMIN"])) return;
 
   window.common.initDashboardLayout("STUDENT", "study-materials");
 

@@ -7,8 +7,9 @@
 let allCourses = [];
 
 document.addEventListener("DOMContentLoaded", async () => {
-  if (!window.auth.requireRole("ADMIN")) return;
-  window.common.initDashboardLayout("ADMIN", "courses");
+  if (!window.auth.requireRole(["SUPER_ADMIN", "ADMIN"])) return;
+  const user = window.auth.getCurrentUser();
+  window.common.initDashboardLayout((user && user.role) || "SUPER_ADMIN", "courses");
 
   await loadAdminCourses();
 });

@@ -1,6 +1,6 @@
-# Galgotias LMS — Frontend
+# Galgotias LMS 3.0 — Frontend
 
-Multi-page **HTML5 / CSS3 / Vanilla JavaScript** web client with a **Vite 8** build pipeline and Node.js contract tests.
+Multi-page **HTML5 / CSS3 / Vanilla JavaScript** web client with a **Vite 8** production build pipeline and Node.js contract test suites.
 
 ---
 
@@ -8,48 +8,49 @@ Multi-page **HTML5 / CSS3 / Vanilla JavaScript** web client with a **Vite 8** bu
 
 ```text
 frontend/
-├── index.html                  # Public landing page & course catalog entry
-├── pages/                      # Auth & onboarding (login, register, register-teacher, register-admin, forgot-password, reset-password)
-├── admin/                      # Admin portal (dashboard, users, courses, profile)
-├── teacher/                    # Faculty portal (dashboard, courses, course-form, course-details, assignment-management, quiz-management, submissions, profile)
+├── index.html                  # Public landing page & role portal cards
+├── pages/                      # Mobile auth & onboarding: login, register, register-teacher, register-admin (one-time Super Admin setup), forgot-password, reset-password
+├── admin/                      # 20-module Super Admin Control Center (dashboard), Approvals & Directory (users), courses, profile
+├── teacher/                    # Faculty portal (dashboard, courses, course-form, course-details, assignments, quizzes, submissions, profile)
 ├── student/                    # Student portal (dashboard, courses, course-details, learning, assignments, quiz, grades, study-materials, profile)
-├── js/                         # Shared core (config.js, auth.js, api.js, common.js) + page controllers
-├── css/                        # Modular portal stylesheets
-├── public/                     # Synchronized static mirror served by Vite
-├── tests/                      # Node built-in test runner suites (auth_api.test.js, security_contracts.test.js)
-├── vite.config.ts              # Multi-page HTML entrypoint build config
-└── package.json                # npm dev, build, preview, test, and lint scripts
+├── js/                         # Core config.js, api.js, auth.js (SUPER_ADMIN/mobile support), common.js (Change Password dialog, accessible forms) + page controllers
+├── css/                        # style.css, components.css (:user-invalid, password toggles, native <dialog>, responsive tables), auth.css, dashboard.css, responsive.css
+├── public/                     # Synchronized static mirror (checked by tests/security_contracts.test.js)
+├── tests/                      # auth_api.test.js & security_contracts.test.js (Node --test)
+├── vite.config.ts              # 28-page multi-entry Vite config
+└── package.json                # npm dev, build, preview, test, lint scripts
 ```
 
 ---
 
-## Security & API Contract Highlights
+## LMS 3.0 UI & Security Highlights
 
-- **Zero Hardcoded Secrets or Demo Credentials**: Public pages and client scripts contain no hardcoded admin registration keys, seeded passwords, or quick-fill credential shortcuts.
-- **Role-Guarded Admin Creation**: `pages/register-admin.html` strictly enforces `window.auth.requireRole("ADMIN")` and submits to `POST /api/admin/administrators`. The public `POST /api/auth/register-admin` path is no longer used by the frontend.
-- **Reliable Auth Lifecycle & 401 Handling (`js/auth.js`, `js/api.js`)**:
-  - `auth.logout()` calls `POST /api/auth/logout` with the active `Bearer` token before clearing `localStorage`, `sessionStorage`, auth cookies, and polling intervals (`_backendHealthInterval`, `_notificationPollInterval`).
-  - Both JSON (`api.request`) and authenticated file/blob helpers (`api.fetchBlobUrl`, `api.download`) enforce consistent `401 Unauthorized` session cleanup and login redirection.
-- **Repaired Module Contracts**:
-  - Notifications (`js/common.js`): reads `unreadCount` / `readStatus` and marks all read via `PUT /api/notifications/read-all`.
-  - Study materials (`js/student/study-materials.js`): searches via `/api/materials/search?keyword=` and renders authenticated previews via `window.api.fetchBlobUrl`.
-  - Grades & Certificates (`js/student/grades.js`): loads enrolled courses from `/api/student/courses` and triggers certificate generation at `POST /api/certificates/courses/{courseId}/generate`.
-  - Faculty profile (`js/teacher/profile.js`): uses exact self-scoped `/api/faculty/me`, `/api/faculty/me/profile`, and `/api/faculty/documents`.
-  - Course discussions (`js/student/learning.js`): uses `/api/discussions/courses/{courseId}` with `replyCount`, `authorName`, and `acceptedSolution`.
+- **10-Digit Mobile Authentication UI**:
+  - `pages/login.html` accepts a 10-digit Indian mobile number (`inputmode="numeric"`, `pattern="\d{10}"`), password with accessible Show/Hide visibility toggle (`aria-pressed`), and `rememberMe` checkbox, posting `{ mobileNumber, password, rememberMe }` to `POST /api/auth/login`.
+  - No authorized Super Admin mobile number or default password is ever embedded in frontend HTML or JavaScript.
+- **One-Time Super Admin Initial Setup (`pages/register-admin.html`)**:
+  - Checks `GET /api/auth/super-admin/status`. When `{ initialized: false }`, allows one-time password creation via `POST /api/auth/super-admin/setup`. Once initialized, the setup form disables permanently and links to Super Admin Sign In.
+- **Student & Teacher Registration + Pending Approval**:
+  - `pages/register.html` captures full student academic profile + mobile number + optional email (`PENDING_APPROVAL`, Student ID = `mobileNumber`).
+  - `pages/register-teacher.html` captures full faculty profile + mobile number + optional email (`PENDING_APPROVAL`, Teacher ID = `mobileNumber`).
+- **20-Module Super Admin Control Center (`admin/dashboard.html`, `admin/users.html`)**:
+  - Tabbed governance console for registration approvals/rejections (reason dialog), one-time password recovery approval (single-display reset code dialog), academic oversight, university announcements, calendar events, security alerts, notifications, audit logs, SQL backup verification, and system health.
+- **Profiles & Authenticated Password Change**:
+  - `student/profile.html`, `teacher/profile.html`, and `admin/profile.html` render live `GET /api/users/me` data (displaying Student ID / Teacher ID = `mobileNumber`, optional email fallback `"Not provided"`) and expose a shared Change Password `<dialog>` (`POST /api/auth/change-password`).
 
 ---
 
 ## Development, Testing & Production Build
 
 ```bash
-# Start development server on http://localhost:5500
+# Development server (http://localhost:5500)
 npm --prefix frontend run dev
 
-# Run frontend auth & security contract test suite (7 tests)
+# Frontend unit & security-contract tests (8/8 passing)
 npm --prefix frontend test
 
-# Build multi-page production bundle to frontend/dist/
+# Production build (28 HTML pages -> frontend/dist/)
 npm --prefix frontend run build
 ```
 
-When modifying shared pages or JS modules in `frontend/`, keep the mirrored files under `frontend/public/` synchronized—enforced automatically by `tests/security_contracts.test.js`.
+Any edits under `frontend/` must remain mirrored cleanly inside `frontend/public/` (verified automatically by `frontend/tests/security_contracts.test.js`).

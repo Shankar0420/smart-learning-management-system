@@ -1,5 +1,5 @@
 /**
- * Smart Learning Management System
+ * Galgotias LMS 3.0
  * Student Profile Controller
  */
 
@@ -7,46 +7,64 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (!window.auth.requireRole("STUDENT")) return;
   window.common.initDashboardLayout("STUDENT", "profile");
 
-  let user = window.auth.getCurrentUser();
+  const localUser = window.auth.getCurrentUser();
+  let user = localUser;
 
-  // Optionally refresh profile data if backend exposes user profile endpoint
   try {
-    const remoteUser = await window.api.get("/api/users/me").catch(() => null);
-    if (remoteUser) {
-      user = { ...user, ...remoteUser };
-      localStorage.setItem("lms_user", JSON.stringify(user));
+    const fresh = await window.api.get("/api/users/me");
+    if (fresh) {
+      user = fresh;
+      localStorage.setItem("lms_user", JSON.stringify({ ...(localUser || {}), ...fresh }));
     }
   } catch (e) {
-    // Continue with existing user state
+    // Use locally stored profile if backend is temporarily unreachable
   }
 
   if (user) {
-    const name = user.name || "Student User";
-    const email = user.email || "student@galgotiasuniversity.edu.in";
+    const name = user.name || user.mobileNumber || "Student";
+    const mobile = user.mobileNumber || "-";
+    const studentId = user.studentId || user.mobileNumber || user.professionalId || "Assigned on Approval";
+    const email = user.email || "Not provided";
     const role = (user.role || "STUDENT").toUpperCase();
-    const status = user.status || "ACTIVE";
-    const created = user.createdAt || user.createdDate;
+    const approvalStatus = (user.approvalStatus || "APPROVED").toUpperCase();
 
-    const profId = user.professionalId || "Assigned on Approval";
-    const enrollment = user.enrollmentNumber || user.department || "Standard Admission";
-
-    const studentIdEl = document.getElementById("profile-student-id");
-    if (studentIdEl) studentIdEl.innerText = profId;
-
-    const enrollmentEl = document.getElementById("profile-enrollment-number");
-    if (enrollmentEl) enrollmentEl.innerText = enrollment;
-
-    document.getElementById("profile-name").innerText = name;
-    document.getElementById("profile-email").innerText = email;
-    document.getElementById("profile-role").innerText = role;
-    document.getElementById("profile-status-text").innerText = status;
-    document.getElementById("profile-status-badge").innerText = status;
     document.getElementById("profile-avatar").innerText = name.charAt(0).toUpperCase();
+    document.getElementById("profile-name").innerText = name;
+    document.getElementById("profile-role").innerText = role;
+    document.getElementById("profile-student-id").innerText = studentId;
+    document.getElementById("profile-mobile").innerText = mobile;
+    document.getElementById("profile-enrollment-number").innerText = user.enrollmentNumber || "-";
+    document.getElementById("profile-email").innerText = email;
+    document.getElementById("profile-university").innerText = user.university || "Galgotias University";
+    document.getElementById("profile-department").innerText = user.department || "-";
 
-    if (created) {
-      document.getElementById("profile-created").innerText = window.common.formatDate(created);
-    } else {
-      document.getElementById("profile-created").innerText = "Academic Year 2026";
+    const courseBranch = [user.courseName, user.branch].filter(Boolean).join(" · ") || "-";
+    document.getElementById("profile-course-branch").innerText = courseBranch;
+
+    const semSec = [user.semester ? `Sem ${user.semester}` : null, user.section ? `Sec ${user.section}` : null]
+      .filter(Boolean).join(" · ") || "-";
+    document.getElementById("profile-semester-section").innerText = semSec;
+    document.getElementById("profile-academic-year").innerText = user.academicYear || "-";
+    document.getElementById("profile-created").innerText =
+      user.createdAt ? window.common.formatDate(user.createdAt) : "Registered Academic User";
+
+    const statusBadge = document.getElementById("profile-status-badge");
+    const statusText = document.getElementById("profile-status-text");
+    const isActive = user.active !== false && user.status !== "INACTIVE";
+    statusBadge.className = isActive ? "badge badge-success" : "badge badge-danger";
+    statusBadge.innerText = isActive ? "Active" : "Inactive";
+    statusText.innerText = isActive ? "Active Account" : "Inactive / Suspended";
+    statusText.style.color = isActive ? "var(--success)" : "var(--danger)";
+
+    const approvalBadge = document.getElementById("profile-approval-status");
+    if (approvalBadge) {
+      approvalBadge.innerText = approvalStatus;
+      approvalBadge.className =
+        approvalStatus === "APPROVED"
+          ? "badge badge-success"
+          : approvalStatus === "REJECTED"
+            ? "badge badge-danger"
+            : "badge badge-warning";
     }
   }
 });

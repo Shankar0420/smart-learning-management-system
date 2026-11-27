@@ -104,7 +104,12 @@ class ApiService {
         throw new Error(message || "Invalid request. Please verify the submitted data.");
       case 401:
         // Unauthorized
-        if (!window.location.pathname.includes("login.html") && !window.location.pathname.includes("register")) {
+        if (
+          !window.location.pathname.includes("login.html") &&
+          !window.location.pathname.includes("register") &&
+          !window.location.pathname.includes("forgot-password") &&
+          !window.location.pathname.includes("reset-password")
+        ) {
           if (window.auth && typeof window.auth.clearAuthState === "function") {
             window.auth.clearAuthState();
           } else {
@@ -113,9 +118,17 @@ class ApiService {
           }
           window.location.href = "/pages/login.html?expired=true";
         }
-        throw new Error(message || "Invalid or expired session. Please sign in again.");
+        throw new Error(
+          message !== "An unexpected error occurred."
+            ? message
+            : "Invalid or expired session. Please sign in again."
+        );
       case 403:
-        throw new Error("Access denied. You are not authorized to perform this action.");
+        throw new Error(
+          message !== "An unexpected error occurred."
+            ? message
+            : "Access denied. You are not authorized to perform this action."
+        );
       case 404:
         throw new Error(message || "The requested resource could not be found.");
       case 409:

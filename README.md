@@ -1,111 +1,93 @@
-# Galgotias LMS — Smart Learning Management System
+# Galgotias LMS 3.0 — University Learning Management System
 
-A university-grade **Learning Management System (LMS)** built with **Java 17**, **Spring Boot 3.2.5**, **Spring Security (Stateless JWT + Persistent Token Revocation)**, **MariaDB**, and a **multi-page HTML5 / CSS3 / Vanilla JavaScript + Vite** frontend.
+A university-grade **Learning Management System (LMS)** built with **Java 17**, **Spring Boot 3.2.5**, **Spring Security (Stateless JWT + Persistent Token Revocation)**, **MariaDB (`lms_db`)**, and a **multi-page HTML5 / CSS3 / Vanilla JavaScript + Vite 8** frontend.
+
+Galgotias LMS 3.0 introduces **10-digit Indian mobile number + password authentication**, **optional nullable email**, a **single protected Super Administrator (`SUPER_ADMIN`)**, **centralized registration approval/rejection**, **manual-verified password recovery**, **failed-login security alerts**, and a **20-module Super Admin Control Center** while preserving every existing academic module and database schema relationship.
 
 ---
 
-## Key Features
+## Key Features (LMS 3.0)
 
-- **Role-Based Access Control (`ADMIN`, `TEACHER`, `STUDENT`)** with method-level authorization (`@PreAuthorize`) and resource-ownership validation across courses, modules, lessons, attendance, grades, assignments, quizzes, study materials, and faculty documents.
-- **Hardened JWT Authentication & Server-Side Revocation**:
-  - JJWT `0.12.5` HS256 tokens signed with an environment-supplied secret (`JWT_SECRET`, minimum 32 bytes), including unique `jti`, `iss`, and `tokenVersion` claims.
-  - Persistent `revoked_tokens` table storing revoked token IDs and SHA-256 token digests on `POST /api/auth/logout`.
-  - Immediate token invalidation via `tokenVersion` increments on password reset, user deactivation, and rejection.
-  - Pre-JPA fail-fast startup guard (`SecurityPropertiesValidator`) that aborts before database pool or Hibernate initialization if `JWT_SECRET` is missing, shorter than 32 bytes, or set to a weak/placeholder value.
-  - Privileged administrator provisioning restricted exclusively to authenticated `ADMIN` users via `POST /api/admin/administrators`.
-- **Academic & Assessment Modules**:
-  - Course catalog, syllabus modules, sequential lessons, lesson progress tracking, and verified PDF-style course completion certificates (`progressPercentage >= 100` & `totalLessons > 0`).
-  - Timed/scheduled quizzes (`QuizService`) with server-side grading, optional negative marking, single-attempt enforcement (`409 Conflict` on duplicates), answer-hiding for students, and option-to-question ownership checks.
-  - Assignments with rubric/file attachments, graded-submission modification locks (`403 Forbidden`), and bounded grading (`0..maxMarks`).
-  - Attendance session creation restricted to course teachers/admins for actually enrolled students, with per-student filtered session views.
-  - Study materials & faculty dossier management with extension, MIME, and payload validation (`FileStorageService`), `X-Content-Type-Options: nosniff` headers, `413` oversized payload rejection, and teacher-owned document isolation.
-  - Optional Gemini-backed AI study assistant & quiz generator with deterministic fallback when `GEMINI_API_KEY` is omitted.
+- **Mobile Number & Password Authentication**:
+  - Users sign in with a unique **10-digit Indian mobile number** (`mobileNumber` as login ID & JWT `sub`) plus BCrypt-hashed password (no OTP authentication).
+  - For approved accounts, `Student ID` and `Teacher ID` display the user's unique 10-digit mobile number (while keeping immutable internal database primary keys).
+  - Optional `email` (`VARCHAR(255) NULL UNIQUE`): empty strings normalize cleanly to `NULL`, allowing multiple users without email while still preventing duplicate non-null emails.
+- **Exclusive Protected Super Administrator (`SUPER_ADMIN`)**:
+  - Exactly one Super Administrator is permitted (`users.super_admin_singleton INT NULL UNIQUE`), authorized exclusively for mobile number configured via server-side `SUPER_ADMIN_MOBILE` (default `9905340058`, never exposed in frontend JS).
+  - **One-Time Setup**: With `SUPER_ADMIN_INITIAL_PASSWORD` left unset in local environments, first-time setup is performed manually at `/pages/register-admin.html` (`GET /api/auth/super-admin/status` + `POST /api/auth/super-admin/setup`). Once created, setup locks permanently and returns `409 Conflict` to subsequent attempts.
+  - Protected against self/admin deactivation or mobile tampering (`403 Forbidden`).
+- **Centralized Registration Approval & Manual Password Recovery**:
+  - Student (`POST /api/auth/register`) and Teacher (`POST /api/auth/register-teacher`) self-registrations enter `PENDING` approval and cannot log in (`401`) or access protected endpoints (`401`/`403`) until approved by `SUPER_ADMIN`.
+  - Rejections support optional reason tracking (`rejectionReason`); `REJECTED` accounts stay blocked from login.
+  - Forgot Password (`POST /api/auth/forgot-password`) queues a `PENDING_VERIFICATION` recovery request for `SUPER_ADMIN`, who verifies identity and issues a single-use SHA-256-hashed one-time reset code (`POST /api/admin/password-recovery/{id}/approve`).
+- **20-Module Super Admin Control Center & Security Monitoring**:
+  - Unified dashboard covering Overview KPIs, Pending/Approved/Rejected Students & Teachers, Password Recovery Queue, Courses, Study Materials, Quizzes & Attempts, Assignments & Submissions, Attendance Sessions, Grades, Faculty Documents, Academic Calendar, Announcements, Discussion Forums, Security Alerts (repeated failed login monitor), System Notifications, Audit Logs, SQL Backup Status, and System Health.
+- **Hardened JWT Authentication & Persistent Revocation**:
+  - HS256 JWTs (`jjwt` `0.12.5`) with `jti`, `iss`, `tokenVersion`, and optional extended TTL (`rememberMe`).
+  - `POST /api/auth/logout` persists token IDs and SHA-256 digests in `revoked_tokens`.
+  - Password reset, authenticated password change (`POST /api/auth/change-password`), deactivation, and rejection increment `tokenVersion` to immediately invalidate all prior JWTs.
+- **Academic Modules & File Security**:
+  - Courses, modules, lessons, completion certificates (`progressPercentage >= 100` & `totalLessons > 0`), timed quizzes (`uk_quiz_student` concurrency guard, negative marking, hidden answers), assignments (graded locks & deadline checks), attendance ownership isolation, faculty document vaults, extension/MIME/header checks (`X-Content-Type-Options: nosniff`, `413 Payload Too Large`), and optional Gemini AI assistant (`GEMINI_API_KEY`) with deterministic fallback.
 
 ---
 
 ## Architecture Overview
 
-| Layer | Technology | Count / Layout |
+| Layer | Technology | Footprint / Layout |
 | --- | --- | --- |
-| **Backend API** | Java 17, Spring Boot 3.2.5, Spring Data JPA, Spring Security | `182` main classes (`23` controllers, `26` services, `28` repositories, `32` entities/enums, `57` DTOs, `6` security components) |
-| **Database** | MariaDB (Aiven SSL or local MariaDB `lms_db`) | `28` tables managed across SQL migrations (`V2`–`V7`) and Hibernate 6 schema mappings |
-| **Frontend** | HTML5, CSS3, Vanilla JS + Vite 8 multi-page build tooling | Role portals under `frontend/admin/`, `frontend/teacher/`, `frontend/student/`, `frontend/pages/`, plus mirrored `frontend/public/` assets |
-| **Automated Tests** | JUnit 5 + Spring MockMvc + H2 + Direct JDBC + Node `--test` | `79` backend JUnit/MockMvc tests (`15` suites), `7` frontend unit/contract tests (`2` files), plus `MariaDbDirectJdbcVerifier` |
-
-```text
-LMS/
-├── .env.example                 # Template environment variables (never commit real .env)
-├── backend/
-│   ├── .env.example             # Backend environment template
-│   ├── database/
-│   │   ├── data.sql             # Optional idempotent reference data (zero secrets)
-│   │   └── migrations/          # Non-destructive SQL migrations V2 through V7
-│   ├── pom.xml                  # Backend Maven build descriptor
-│   └── src/
-│       ├── main/java/com/lms/   # Spring Boot application source (182 Java files)
-│       ├── main/resources/      # application.properties, application-prod.properties, aiven-ca.pem
-│       └── test/java/com/lms/   # 15 JUnit/MockMvc test classes + MariaDbDirectJdbcVerifier
-├── docs/                        # Audit, security, testing, JDBC, API, and changelog reports
-├── frontend/
-│   ├── admin/, teacher/, student/, pages/, js/, css/, public/
-│   ├── tests/                   # Node built-in test runner suites (auth_api & security_contracts)
-│   ├── vite.config.ts           # Multi-page Vite bundler config
-│   └── package.json             # Frontend dev, test, lint, and build scripts
-└── package.json                 # Root frontend convenience scripts
-```
+| **Backend API** | Java 17, Spring Boot 3.2.5, Spring Data JPA, Spring Security | `190` main Java files (`23` controllers, `28` services, `28` repositories, `32` entities/enums, `61` DTOs, `6` security, `4` config, `6` exception handlers, `1` mobile util, `1` `LmsApplication`) |
+| **Database** | MariaDB (`lms_db`) + H2 (`test`) | `28` InnoDB tables, `42` foreign keys, non-destructive SQL migrations `V2`–`V8` |
+| **Frontend** | HTML5, CSS3, Vanilla JS + Vite 8.3.2 | `28` HTML entrypoints across `frontend/pages/`, `admin/`, `teacher/`, `student/`, plus synchronized `frontend/public/` |
+| **Automated Tests** | JUnit 5 + Spring MockMvc + H2 + MariaDB + Node `--test` | `84` backend tests across `16` active test suites (`+1` `MariaDbDirectJdbcVerifier`), `8` frontend Node tests |
 
 ---
 
 ## Prerequisites
 
-- **Java Development Kit**: JDK 17 (`java -version`)
-- **Build Tool**: Apache Maven 3.9+ (`mvn -version`)
-- **Database**: MariaDB / MySQL running locally on port `3306` (database `lms_db`) or Aiven MariaDB with TLS
-- **Frontend Tooling (optional / for builds & JS tests)**: Node.js 20+ & npm (`node -v`, `npm -v`)
+- **JDK 17** (`JAVA_HOME=/opt/homebrew/opt/openjdk@17`)
+- **Apache Maven 3.9+** (`mvn -version`)
+- **MariaDB** on port `3306` (`lms_db`)
+- **Node.js 20+ & npm** (`node -v`, `npm -v`)
 
 ---
 
 ## Environment Configuration
 
-All sensitive credentials must be injected through environment variables—never hardcoded in source files or committed `.env` files. Start from the provided template:
+Copy the template without committing `.env`:
 
 ```bash
 cp .env.example .env
 ```
 
-Required and optional environment variables:
+Key environment variables ([`.env.example`](file:///Users/shankarchaudhary/Desktop/LMS/.env.example)):
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `JWT_SECRET` | **Yes** | Cryptographically random HS256 secret (minimum 32 bytes / 256 bits; generate on macOS with `openssl rand -base64 32`) |
-| `DB_URL` | **Yes** | JDBC URL (defaults cleanly in `application.properties` to `jdbc:mariadb://localhost:3306/lms_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true`) |
-| `DB_USERNAME` | Local dev defaults to `root` | MariaDB username |
-| `DB_PASSWORD` | Set if required | MariaDB password |
-| `HIBERNATE_DDL_AUTO` | No | `update` (local default) or `validate` (strict production/migration verification) |
-| `CORS_ALLOWED_ORIGINS` | No | Comma-separated frontend origins (e.g. `http://localhost:5500,http://127.0.0.1:5500`) |
-| `GEMINI_API_KEY` | No | Optional Google Gemini API key for AI chat and quiz generation |
-| `APP_SEED_ENABLED` | No (`false` default) | Enables `DataInitializer` only when explicitly set to `true` alongside `APP_SEED_ADMIN_PASSWORD` / `APP_SEED_TEACHER_PASSWORD` / `APP_SEED_STUDENT_PASSWORD` |
+| `JWT_SECRET` | **Yes** | Random HS256 secret (`>= 32` UTF-8 bytes; e.g., `openssl rand -base64 32`). Validated pre-JPA by [`SecurityPropertiesValidator`](file:///Users/shankarchaudhary/Desktop/LMS/backend/src/main/java/com/lms/config/SecurityPropertiesValidator.java) |
+| `DB_URL` | **Yes** | JDBC URL (defaults to `jdbc:mariadb://localhost:3306/lms_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true`) |
+| `DB_USERNAME` / `DB_PASSWORD` | Local dev `root` / empty | MariaDB credentials |
+| `SUPER_ADMIN_MOBILE` | Defaults `9905340058` | Server-side authorized 10-digit Super Admin mobile number |
+| `SUPER_ADMIN_INITIAL_PASSWORD` | Optional | Leave blank for manual setup at `/pages/register-admin.html`; optionally set for headless provisioning |
+| `HIBERNATE_DDL_AUTO` | No (`update` dev / `validate` prod) | Set `validate` to enforce strict schema validation against `lms_db` |
+| `CORS_ALLOWED_ORIGINS` | No | Allowed frontend origins (`http://localhost:5500,http://127.0.0.1:5500`) |
+| `GEMINI_API_KEY` | No | Optional Google Gemini API key |
+| `APP_SEED_ENABLED` | `false` default | Test-only fixture seeding flag (keep `false` in live environments) |
 
 ---
 
-## Database Setup & Migrations
+## Fresh Database Reset & V8 Migration Status
 
-All SQL migrations are non-destructive and preserve existing records (`lms_db` retains all pre-existing data). Apply migrations sequentially if provisioning or upgrading an existing schema:
+The authorized LMS 3.0 clean reset was executed transactionally on live MariaDB `lms_db` after verifying external backups (`backups/pre_reset_lms_db_20261127.sql` SHA-256 `2371a500a26ba25eb92889df4707a6bf1a5cfc480767ea427c76a620b10c65e2`, and `21` legacy upload files archived to `backups/pre_reset_uploads_20261127/`):
+- All `28` tables and `42` foreign keys remain intact (`V8__lms_3_0_mobile_auth_and_super_admin.sql` applied).
+- All `27` data/user tables hold `0` rows (`users = 0`), `id_sequences` holds `STU_2026 = 0` & `TEA_2026 = 0`, and `backend/uploads/` contains `0` leftover test files.
 
-```bash
-mariadb -u root lms_db < backend/database/migrations/V6__jwt_revocation_and_security_hardening.sql
-mariadb -u root lms_db < backend/database/migrations/V7__quiz_attempt_unique_constraint.sql
-```
-
-See [`backend/README.md`](file:///Users/shankarchaudhary/Desktop/LMS/backend/README.md) for the full `V2`–`V7` migration sequence and schema validation notes.
+> Do **not** re-run `backend/database/reset_lms_3_0.sql` unless an intentional clean wipe is explicitly authorized.
 
 ---
 
-## Running Locally
+## Running Locally & Super Admin First-Time Setup
 
 ### 1. Start the Backend (`http://localhost:8080`)
-
-Spring Boot does not automatically parse shell-style `.env` files unless explicitly imported/exported. Either export `JWT_SECRET` directly in your macOS terminal:
 
 ```bash
 export JAVA_HOME=/opt/homebrew/opt/openjdk@17
@@ -113,21 +95,12 @@ export JWT_SECRET="$(openssl rand -base64 32)"
 export DB_URL="jdbc:mariadb://localhost:3306/lms_db?useSSL=false&allowPublicKeyRetrieval=true"
 export DB_USERNAME="root"
 export DB_PASSWORD=""
+export SUPER_ADMIN_MOBILE="9905340058"
 
 mvn -f backend/pom.xml spring-boot:run
 ```
 
-Or copy `.env.example` to `.env`, set `JWT_SECRET`, and run `./start-backend.sh` (which sources `.env` safely before invoking Maven):
-
-```bash
-./start-backend.sh
-```
-
-Verify backend health:
-
-```bash
-curl http://localhost:8080/api/health
-```
+Or copy `.env.example` to `.env`, set `JWT_SECRET`, and run [`./start-backend.sh`](file:///Users/shankarchaudhary/Desktop/LMS/start-backend.sh).
 
 ### 2. Start the Frontend (`http://localhost:5500`)
 
@@ -136,26 +109,30 @@ npm --prefix frontend install
 npm --prefix frontend run dev
 ```
 
-Or open `frontend/index.html` using VS Code Live Server on port `5500` or build static assets with `npm --prefix frontend run build`.
+### 3. Complete One-Time Super Admin Setup
+
+1. Open `/pages/register-admin.html` while the backend is running.
+2. Enter the authorized mobile number (`9905340058`) and manually choose your strong password + confirmation.
+3. Submit to `POST /api/auth/super-admin/setup` — the Super Admin account is created, the setup page locks permanently, and you can sign in at `/pages/login.html?role=SUPER_ADMIN`.
 
 ---
 
-## Automated Testing & Verification
+## Student & Teacher Registration Workflow
+
+1. **Register**: Students use `/pages/register.html` (`POST /api/auth/register`) and Faculty use `/pages/register-teacher.html` (`POST /api/auth/register-teacher`) with a 10-digit mobile number, password, and optional email. Accounts start with `approvalStatus = PENDING` and `active = false`.
+2. **Review**: The Super Administrator reviews applicants in `/admin/dashboard.html` or `/admin/users.html` and clicks **Approve** (`Student ID` / `Teacher ID` becomes their 10-digit mobile number) or **Reject** (with optional rejection reason).
+3. **Sign In & Recovery**: Approved users sign in at `/pages/login.html` with mobile number + password. Forgotten passwords follow the manual Super Admin verification workflow via `/pages/forgot-password.html` -> Super Admin approval -> `/pages/reset-password.html`.
+
+---
+
+## Automated Verification Summary
 
 ```bash
-# Backend: full JUnit + MockMvc + H2 + JDBC integration suite (79 tests) and repackaged JAR
+# Backend: 84/84 tests + executable JAR
 JAVA_HOME=/opt/homebrew/opt/openjdk@17 mvn -f backend/pom.xml clean test package
 
-# Frontend: auth/API/security-contract tests (7 tests) + Vite production build
+# Frontend: 8/8 unit/contract tests + 28-page Vite production build
 npm --prefix frontend test && npm --prefix frontend run build
 ```
 
-Detailed test outputs, direct JDBC checks against live MariaDB, security remediations, and API endpoints are documented in [`docs/`](file:///Users/shankarchaudhary/Desktop/LMS/docs):
-
-- [`docs/TECHNICAL_AUDIT_REPORT.md`](file:///Users/shankarchaudhary/Desktop/LMS/docs/TECHNICAL_AUDIT_REPORT.md)
-- [`docs/SECURITY_AUDIT_REPORT.md`](file:///Users/shankarchaudhary/Desktop/LMS/docs/SECURITY_AUDIT_REPORT.md)
-- [`docs/TESTING_REPORT.md`](file:///Users/shankarchaudhary/Desktop/LMS/docs/TESTING_REPORT.md)
-- [`docs/JDBC_VERIFICATION_REPORT.md`](file:///Users/shankarchaudhary/Desktop/LMS/docs/JDBC_VERIFICATION_REPORT.md)
-- [`docs/API_DOCUMENTATION.md`](file:///Users/shankarchaudhary/Desktop/LMS/docs/API_DOCUMENTATION.md)
-- [`docs/IMPLEMENTATION_CHANGELOG.md`](file:///Users/shankarchaudhary/Desktop/LMS/docs/IMPLEMENTATION_CHANGELOG.md)
-- [`docs/FINAL_INDEPENDENT_VERIFICATION_REPORT.md`](file:///Users/shankarchaudhary/Desktop/LMS/docs/FINAL_INDEPENDENT_VERIFICATION_REPORT.md)
+Detailed test, security, API, and database reports reside in [`docs/`](file:///Users/shankarchaudhary/Desktop/LMS/docs/).

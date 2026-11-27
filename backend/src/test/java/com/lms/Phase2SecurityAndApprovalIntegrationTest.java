@@ -57,7 +57,7 @@ public class Phase2SecurityAndApprovalIntegrationTest {
 
     private String getAdminToken() throws Exception {
         LoginRequest login = new LoginRequest();
-        login.setEmail("admin@lms.com");
+        login.setMobileNumber("9905340058");
         login.setPassword(adminPassword);
 
         MvcResult result = mockMvc.perform(post("/api/auth/login")
@@ -80,6 +80,8 @@ public class Phase2SecurityAndApprovalIntegrationTest {
         // 1. Student registers
         RegisterRequest regReq = new RegisterRequest();
         regReq.setName("Rohit Sharma");
+        String studentMobile = "9270000101";
+        regReq.setMobileNumber(studentMobile);
         regReq.setEmail(studentEmail);
         regReq.setPassword("pass123456");
 
@@ -97,7 +99,7 @@ public class Phase2SecurityAndApprovalIntegrationTest {
 
         // 2. Pending student CANNOT log in
         LoginRequest loginReq = new LoginRequest();
-        loginReq.setEmail(studentEmail);
+        loginReq.setMobileNumber("9270000101");
         loginReq.setPassword("pass123456");
 
         mockMvc.perform(post("/api/auth/login")
@@ -119,7 +121,8 @@ public class Phase2SecurityAndApprovalIntegrationTest {
                 .andExpect(jsonPath("$.id").value(studentId))
                 .andExpect(jsonPath("$.approvalStatus").value("APPROVED"))
                 .andExpect(jsonPath("$.active").value(true))
-                .andExpect(jsonPath("$.professionalId", startsWith("GUL-STU-2026-")))
+                .andExpect(jsonPath("$.professionalId").value("9270000101"))
+                .andExpect(jsonPath("$.studentId").value("9270000101"))
                 .andExpect(jsonPath("$.enrollmentNumber", notNullValue()))
                 .andReturn();
 
@@ -159,6 +162,7 @@ public class Phase2SecurityAndApprovalIntegrationTest {
 
         TeacherRegisterRequest req = new TeacherRegisterRequest();
         req.setName("Dr. Anita Roy");
+        req.setMobileNumber("9270000201");
         req.setEmail(teacherEmail);
         req.setEmployeeId("EMP-" + ts);
         req.setPassword("teachPass123");
@@ -177,17 +181,20 @@ public class Phase2SecurityAndApprovalIntegrationTest {
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.approvalStatus").value("APPROVED"))
-                .andExpect(jsonPath("$.professionalId", startsWith("GUL-TEA-2026-")));
+                .andExpect(jsonPath("$.professionalId").value("9270000201"))
+                .andExpect(jsonPath("$.teacherId").value("9270000201"));
     }
 
     @Test
     void testStudentRejectionWorkflow_CannotLogin() throws Exception {
         String adminToken = getAdminToken();
         long ts = System.currentTimeMillis();
+        String mobile = "9270000301";
         String email = "rejected." + ts + "@lms.com";
 
         RegisterRequest regReq = new RegisterRequest();
         regReq.setName("Rejected Applicant");
+        regReq.setMobileNumber(mobile);
         regReq.setEmail(email);
         regReq.setPassword("pass123456");
 
@@ -199,16 +206,19 @@ public class Phase2SecurityAndApprovalIntegrationTest {
 
         long userId = objectMapper.readTree(regResult.getResponse().getContentAsString()).get("id").asLong();
 
-        // Admin rejects student
+        // Admin rejects student with optional reason
         mockMvc.perform(put("/api/admin/students/" + userId + "/reject")
-                        .header("Authorization", "Bearer " + adminToken))
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Incomplete documents\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.approvalStatus").value("REJECTED"))
+                .andExpect(jsonPath("$.rejectionReason").value("Incomplete documents"))
                 .andExpect(jsonPath("$.active").value(false));
 
         // Rejected student login attempt fails
         LoginRequest login = new LoginRequest();
-        login.setEmail(email);
+        login.setMobileNumber(mobile);
         login.setPassword("pass123456");
 
         mockMvc.perform(post("/api/auth/login")
@@ -221,12 +231,12 @@ public class Phase2SecurityAndApprovalIntegrationTest {
     @Test
     void testPrimaryAdminProtection_CannotBeDeactivated() throws Exception {
         String adminToken = getAdminToken();
+        long superAdminId = userRepository.findByMobileNumber("9905340058").orElseThrow().getId();
 
-        // Attempt to deactivate primary admin id=1
-        mockMvc.perform(put("/api/admin/users/1/deactivate")
+        mockMvc.perform(put("/api/admin/users/" + superAdminId + "/deactivate")
                         .header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message", containsString("Primary System Administrator account cannot be deactivated")));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message", containsString("Protected Super Administrator")));
     }
 
     @Test
@@ -238,6 +248,8 @@ public class Phase2SecurityAndApprovalIntegrationTest {
         // Register and approve student
         RegisterRequest regReq = new RegisterRequest();
         regReq.setName("Revocation Test");
+        String studentMobile = "9270000401";
+        regReq.setMobileNumber(studentMobile);
         regReq.setEmail(studentEmail);
         regReq.setPassword("pass123456");
 
@@ -255,7 +267,7 @@ public class Phase2SecurityAndApprovalIntegrationTest {
 
         // Student logs in and obtains token
         LoginRequest login = new LoginRequest();
-        login.setEmail(studentEmail);
+        login.setMobileNumber(studentMobile);
         login.setPassword("pass123456");
 
         MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
@@ -340,9 +352,11 @@ public class Phase2SecurityAndApprovalIntegrationTest {
         String adminToken = getAdminToken();
 
         // 1. Register a student
+        String mobile = "9270000501";
         String email = "search_test_" + System.currentTimeMillis() + "@galgotiasuniversity.edu.in";
         RegisterRequest req = new RegisterRequest();
         req.setName("Searchable Student");
+        req.setMobileNumber(mobile);
         req.setEmail(email);
         req.setPassword("Password123!");
 
@@ -361,26 +375,28 @@ public class Phase2SecurityAndApprovalIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id", hasItem((int) studentId)));
 
-        // 3. Approve student to receive GUL-STU-2026-XXX
+        // 3. Approve student -> Student ID equals Mobile Number
         MvcResult approveResult = mockMvc.perform(put("/api/admin/students/" + studentId + "/approve")
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.professionalId").value(startsWith("GUL-STU-2026-")))
+                .andExpect(jsonPath("$.professionalId").value(mobile))
+                .andExpect(jsonPath("$.studentId").value(mobile))
                 .andReturn();
 
         JsonNode approveNode = objectMapper.readTree(approveResult.getResponse().getContentAsString());
         String generatedProfId = approveNode.get("professionalId").asText();
 
-        // 4. Search by professional ID via /api/admin/users?q=
+        // 4. Search by Student ID / Mobile via /api/admin/users?q=
         mockMvc.perform(get("/api/admin/users")
                         .param("q", generatedProfId)
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].mobileNumber").value(mobile))
                 .andExpect(jsonPath("$[0].email").value(email))
                 .andExpect(jsonPath("$[0].professionalId").value(generatedProfId));
 
-        // 5. Search by professional ID via /api/admin/users/search?q=
+        // 5. Search by Student ID / Mobile via /api/admin/users/search?q=
         mockMvc.perform(get("/api/admin/users/search")
                         .param("q", generatedProfId)
                         .header("Authorization", "Bearer " + adminToken))

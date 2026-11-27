@@ -142,7 +142,7 @@ function confirmAction(message, onConfirm) {
  */
 function initDashboardLayout(role, activePageKey) {
   const user = window.auth.getCurrentUser();
-  const userName = user ? user.name || user.email : "User";
+  const userName = user ? user.name || user.mobileNumber || user.email || "User" : "User";
   const userRole = (user ? user.role : role || "STUDENT").toUpperCase();
   const initial = userName.charAt(0).toUpperCase();
 
@@ -173,6 +173,13 @@ function initDashboardLayout(role, activePageKey) {
       { key: "courses", label: "Course Allocation", href: "/admin/courses.html", icon: "📚" },
       { key: "gul-buddy", label: "GUL Buddy AI", href: "javascript:window.common.openGulBuddy()", icon: "✨" },
       { key: "profile", label: "Admin Profile", href: "/admin/profile.html", icon: "👤" }
+    ],
+    SUPER_ADMIN: [
+      { key: "dashboard", label: "Super Admin Center", href: "/admin/dashboard.html", icon: "🛡️" },
+      { key: "users", label: "Approvals & Users", href: "/admin/users.html", icon: "👥" },
+      { key: "courses", label: "Course Allocation", href: "/admin/courses.html", icon: "📚" },
+      { key: "gul-buddy", label: "GUL Buddy AI", href: "javascript:window.common.openGulBuddy()", icon: "✨" },
+      { key: "profile", label: "Super Admin Profile", href: "/admin/profile.html", icon: "👤" }
     ]
   };
 
@@ -666,11 +673,225 @@ function startNotificationMonitor() {
   }, 30000);
 }
 
+function isValidMobileNumber(value) {
+  return /^[6-9]\d{9}$|^\d{10}$/.test(String(value || "").trim());
+}
+
+/**
+ * Bind accessible password visibility toggle buttons (`[data-toggle-password]`)
+ */
+function bindPasswordToggles(root = document) {
+  root.querySelectorAll("[data-toggle-password]").forEach(btn => {
+    if (btn.dataset.bound === "true") return;
+    btn.dataset.bound = "true";
+    btn.addEventListener("click", () => {
+      const targetId = btn.getAttribute("data-toggle-password");
+      const input = document.getElementById(targetId);
+      if (!input) return;
+      const showing = input.type === "text";
+      input.type = showing ? "password" : "text";
+      btn.setAttribute("aria-pressed", showing ? "false" : "true");
+      btn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+      btn.textContent = showing ? "Show" : "Hide";
+    });
+  });
+}
+
+/**
+ * Synchronize aria-invalid, dynamic aria-describedby, and polite live region
+ * without premature errors before user interaction.
+ */
+function initAccessibleForm(form) {
+  if (!form || typeof document === "undefined") return;
+
+  let announcer = document.getElementById("lms-form-announcer");
+  if (!announcer) {
+    announcer = document.createElement("div");
+    announcer.id = "lms-form-announcer";
+    announcer.setAttribute("aria-live", "polite");
+    announcer.className = "visually-hidden";
+    document.body.appendChild(announcer);
+  }
+
+  let announceTimer;
+  const linkError = (el, shown) => {
+    const errorId = el.dataset.error;
+    if (!errorId) return;
+    const ids = (el.getAttribute("aria-describedby") || "")
+      .split(/\s+/)
+      .filter(id => id && id !== errorId);
+    if (shown) ids.push(errorId);
+    if (ids.length) el.setAttribute("aria-describedby", ids.join(" "));
+    else el.removeAttribute("aria-describedby");
+  };
+
+  const syncControl = (el, shouldAnnounce = false) => {
+    if (!el || !el.matches || !el.matches("input, select, textarea")) return;
+    let isInvalid = false;
+    try {
+      isInvalid = el.matches(":user-invalid");
+    } catch (e) {
+      isInvalid = el.classList.contains("user-invalid-fallback");
+    }
+    el.setAttribute("aria-invalid", isInvalid ? "true" : "false");
+    linkError(el, isInvalid);
+    if (isInvalid && shouldAnnounce && el.dataset.error) {
+      const errEl = document.getElementById(el.dataset.error);
+      if (errEl && errEl.innerText.trim()) {
+        clearTimeout(announceTimer);
+        announcer.textContent = "";
+        announceTimer = setTimeout(() => {
+          announcer.textContent = errEl.innerText.trim();
+        }, 350);
+      }
+    }
+  };
+
+  form.querySelectorAll("input, select, textarea").forEach(el => {
+    el.setAttribute("aria-invalid", "false");
+  });
+
+  form.addEventListener("blur", e => syncControl(e.target, true), true);
+  form.addEventListener("input", e => {
+    if (e.target.hasAttribute("aria-invalid")) syncControl(e.target, false);
+  });
+  form.addEventListener("invalid", e => syncControl(e.target, false), true);
+}
+
+/**
+ * Shared accessible native <dialog> for authenticated password updates (POST /api/auth/change-password)
+ */
+function openChangePasswordDialog() {
+  if (typeof document === "undefined") return;
+  let dialog = document.getElementById("lms-change-password-dialog");
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.id = "lms-change-password-dialog";
+    dialog.className = "lms-dialog";
+    dialog.setAttribute("closedby", "closerequest");
+    dialog.setAttribute("aria-labelledby", "lms-chg-pwd-title");
+    dialog.innerHTML = `
+      <div class="modal-header">
+        <h1 class="modal-title" id="lms-chg-pwd-title" style="margin: 0;">Change Account Password</h1>
+        <button type="button" class="modal-close" id="lms-chg-pwd-close-btn" aria-label="Close dialog">&times;</button>
+      </div>
+      <form id="lms-chg-pwd-form" novalidate>
+        <div class="modal-body">
+          <div id="lms-chg-pwd-error" class="alert alert-danger hidden" role="alert"></div>
+          <div class="form-group">
+            <label class="form-label required" for="chg-current-password">Current Password</label>
+            <div class="password-input-wrap">
+              <input type="password" id="chg-current-password" name="currentPassword" class="form-input" autocomplete="current-password" required autofocus />
+              <button type="button" class="password-toggle-btn" data-toggle-password="chg-current-password" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label required" for="chg-new-password">New Password</label>
+            <span class="form-hint">Minimum 8 characters. Existing sessions revoke automatically after password change.</span>
+            <div class="password-input-wrap">
+              <input type="password" id="chg-new-password" name="newPassword" class="form-input" autocomplete="new-password" minlength="8" required />
+              <button type="button" class="password-toggle-btn" data-toggle-password="chg-new-password" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label required" for="chg-confirm-password">Confirm New Password</label>
+            <div class="password-input-wrap">
+              <input type="password" id="chg-confirm-password" name="confirmPassword" class="form-input" autocomplete="new-password" minlength="8" required />
+              <button type="button" class="password-toggle-btn" data-toggle-password="chg-confirm-password" aria-pressed="false" aria-label="Show password">Show</button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="lms-chg-pwd-cancel-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="lms-chg-pwd-submit-btn">Update Password</button>
+        </div>
+      </form>
+    `;
+    document.body.appendChild(dialog);
+
+    const form = dialog.querySelector("#lms-chg-pwd-form");
+    initAccessibleForm(form);
+    bindPasswordToggles(dialog);
+
+    const closeDialog = () => {
+      form.reset();
+      dialog.querySelector("#lms-chg-pwd-error").classList.add("hidden");
+      dialog.close("cancel");
+    };
+    dialog.querySelector("#lms-chg-pwd-close-btn").addEventListener("click", closeDialog);
+    dialog.querySelector("#lms-chg-pwd-cancel-btn").addEventListener("click", closeDialog);
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = dialog.querySelector("#lms-chg-pwd-error");
+      errBox.classList.add("hidden");
+
+      const currentPassword = dialog.querySelector("#chg-current-password").value;
+      const newPassword = dialog.querySelector("#chg-new-password").value;
+      const confirmPassword = dialog.querySelector("#chg-confirm-password").value;
+
+      if (!currentPassword) {
+        errBox.innerText = "Current password is required.";
+        errBox.classList.remove("hidden");
+        dialog.querySelector("#chg-current-password").focus();
+        return;
+      }
+      if (!newPassword || newPassword.length < 8) {
+        errBox.innerText = "New password must be at least 8 characters.";
+        errBox.classList.remove("hidden");
+        dialog.querySelector("#chg-new-password").focus();
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        errBox.innerText = "New password and confirm password do not match.";
+        errBox.classList.remove("hidden");
+        dialog.querySelector("#chg-confirm-password").focus();
+        return;
+      }
+
+      const submitBtn = dialog.querySelector("#lms-chg-pwd-submit-btn");
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `<span class="spinner"></span> Updating...`;
+
+      try {
+        await window.api.post("/api/auth/change-password", {
+          currentPassword,
+          newPassword,
+          confirmPassword
+        });
+        dialog.close("updated");
+        form.reset();
+        showToast("Password changed! Prior tokens revoked — please sign in again.", "success");
+        setTimeout(() => {
+          window.auth.clearAuthState();
+          window.location.href = "/pages/login.html";
+        }, 1200);
+      } catch (err) {
+        errBox.innerText = err.message || "Failed to update password.";
+        errBox.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerText = "Update Password";
+      }
+    });
+  }
+
+  if (typeof dialog.showModal === "function") {
+    dialog.showModal();
+  } else {
+    dialog.setAttribute("open", "true");
+  }
+}
+
 // Global exports
 window.common = {
   showToast,
   escapeHTML,
   formatDate,
+  isValidMobileNumber,
+  bindPasswordToggles,
+  initAccessibleForm,
+  openChangePasswordDialog,
   renderLoading,
   renderEmptyState,
   renderErrorState,

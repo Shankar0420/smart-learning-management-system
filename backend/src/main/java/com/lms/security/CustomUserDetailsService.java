@@ -25,34 +25,30 @@ public class CustomUserDetailsService implements UserDetailsService {
     }
 
     @Override
-    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
+    public UserDetails loadUserByUsername(String identifier) throws UsernameNotFoundException {
+        User user = userRepository.findByLoginIdentifier(identifier)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with mobile number: " + identifier));
 
         if (!user.isActive() || user.getApprovalStatus() != ApprovalStatus.APPROVED) {
-            throw new UsernameNotFoundException("User account is not active or approved: " + email);
+            throw new UsernameNotFoundException("User account is not active or approved: " + identifier);
         }
 
         return new org.springframework.security.core.userdetails.User(
-                user.getEmail(),
+                user.getMobileNumber(),
                 user.getPassword(),
                 Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))
         );
     }
 
-    /**
-     * Checks if a token is revoked by verifying both persistent server-side token revocation
-     * (JTI / token hash) and user account active/approved status and token version.
-     */
-    public boolean isTokenRevoked(String email, Integer tokenVersion) {
-        return isTokenRevoked(email, tokenVersion, null, null);
+    public boolean isTokenRevoked(String identifier, Integer tokenVersion) {
+        return isTokenRevoked(identifier, tokenVersion, null, null);
     }
 
-    public boolean isTokenRevoked(String email, Integer tokenVersion, String tokenId, String rawToken) {
+    public boolean isTokenRevoked(String identifier, Integer tokenVersion, String tokenId, String rawToken) {
         if ((tokenId != null || rawToken != null) && tokenRevocationService.isTokenRevoked(tokenId, rawToken)) {
             return true;
         }
-        return userRepository.findByEmail(email)
+        return userRepository.findByLoginIdentifier(identifier)
                 .map(user -> !user.isActive()
                         || user.getApprovalStatus() != ApprovalStatus.APPROVED
                         || tokenVersion == null

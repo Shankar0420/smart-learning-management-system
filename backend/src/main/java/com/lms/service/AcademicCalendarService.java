@@ -27,19 +27,25 @@ public class AcademicCalendarService {
     private final CourseRepository courseRepository;
     private final UserRepository userRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final NotificationService notificationService;
+    private final AuditLogService auditLogService;
 
     public AcademicCalendarService(AcademicCalendarRepository calendarRepository,
                                    CourseRepository courseRepository,
                                    UserRepository userRepository,
-                                   EnrollmentRepository enrollmentRepository) {
+                                   EnrollmentRepository enrollmentRepository,
+                                   NotificationService notificationService,
+                                   AuditLogService auditLogService) {
         this.calendarRepository = calendarRepository;
         this.courseRepository = courseRepository;
         this.userRepository = userRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.notificationService = notificationService;
+        this.auditLogService = auditLogService;
     }
 
     public List<CalendarEventResponse> getEventsForUser(String userEmail) {
-        User user = userRepository.findByEmail(userEmail)
+        User user = userRepository.findByLoginIdentifier(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         List<Long> enrolledCourseIds = new ArrayList<>();
@@ -70,7 +76,7 @@ public class AcademicCalendarService {
 
     @Transactional
     public CalendarEventResponse createEvent(CalendarEventRequest request, String userEmail) {
-        User user = userRepository.findByEmail(userEmail)
+        User user = userRepository.findByLoginIdentifier(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         Course course = null;
@@ -78,11 +84,11 @@ public class AcademicCalendarService {
             course = courseRepository.findById(request.getCourseId())
                     .orElseThrow(() -> new ResourceNotFoundException("Course not found: " + request.getCourseId()));
 
-            if (user.getRole() != Role.ADMIN && !course.getTeacher().getId().equals(user.getId())) {
+            if (!user.isAdminOrSuperAdmin() && !course.getTeacher().getId().equals(user.getId())) {
                 throw new ForbiddenException("Only course faculty or admin can create course events");
             }
         } else {
-            if (user.getRole() != Role.ADMIN) {
+            if (!user.isAdminOrSuperAdmin()) {
                 throw new ForbiddenException("Only administrators can create university-wide events");
             }
         }
@@ -98,6 +104,14 @@ public class AcademicCalendarService {
         event.setTargetRole(request.getTargetRole() != null ? request.getTargetRole().toUpperCase() : "ALL");
 
         AcademicCalendarEvent saved = calendarRepository.save(event);
+        notificationService.notifySuperAdmin(
+                "Important Academic Calendar Event",
+                "Academic event '" + saved.getTitle() + "' (" + saved.getEventType() + ") scheduled for " + saved.getStartDate() + ".",
+                "ACADEMIC",
+                "/admin/dashboard.html"
+        );
+        auditLogService.logAction(user.getMobileNumber(), "CALENDAR_EVENT_CREATED", "ACADEMIC_CALENDAR",
+                String.valueOf(saved.getId()), "Created event: " + saved.getTitle(), null);
         return mapToResponse(saved);
     }
 
@@ -106,10 +120,10 @@ public class AcademicCalendarService {
         AcademicCalendarEvent event = calendarRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found with id: " + id));
 
-        User user = userRepository.findByEmail(userEmail)
+        User user = userRepository.findByLoginIdentifier(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
-        if (user.getRole() != Role.ADMIN && !event.getCreatedBy().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !event.getCreatedBy().getId().equals(user.getId())) {
             throw new ForbiddenException("Not authorized to delete this event");
         }
 

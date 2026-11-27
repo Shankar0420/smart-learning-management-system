@@ -27,7 +27,7 @@ public class QuizController {
     }
 
     @PostMapping("/generate-ai")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<Map<String, Object>> generateQuizWithAi(
             @RequestBody Map<String, Object> req,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -53,7 +53,7 @@ public class QuizController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<QuizResponse> updateQuiz(@PathVariable Long id,
                                                    @Valid @RequestBody QuizRequest request,
                                                    @AuthenticationPrincipal UserDetails userDetails) {
@@ -62,14 +62,14 @@ public class QuizController {
     }
 
     @PutMapping("/{id}/publish")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<QuizResponse> togglePublish(@PathVariable Long id,
                                                       @AuthenticationPrincipal UserDetails userDetails) {
         return ResponseEntity.ok(quizService.togglePublishQuiz(id, userDetails.getUsername()));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<MessageResponse> deleteQuiz(@PathVariable Long id,
                                                       @AuthenticationPrincipal UserDetails userDetails) {
         quizService.deleteQuiz(id, userDetails.getUsername());
@@ -77,7 +77,7 @@ public class QuizController {
     }
 
     @PostMapping("/{id}/questions")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<QuizQuestionResponse> addQuestion(@PathVariable Long id,
                                                             @Valid @RequestBody QuizQuestionRequest request,
                                                             @AuthenticationPrincipal UserDetails userDetails) {
@@ -86,7 +86,7 @@ public class QuizController {
     }
 
     @DeleteMapping("/questions/{questionId}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<MessageResponse> deleteQuestion(@PathVariable Long questionId,
                                                           @AuthenticationPrincipal UserDetails userDetails) {
         quizService.deleteQuestion(questionId, userDetails.getUsername());

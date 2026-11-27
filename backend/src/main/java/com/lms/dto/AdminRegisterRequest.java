@@ -5,8 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * DTO for administrator provisioning by an existing authenticated administrator.
- * Role is never supplied by the client; it is securely assigned on the backend.
+ * DTO for delegated administrator provisioning by the Super Administrator.
+ * Role is always assigned backend-side (never SUPER_ADMIN).
  */
 public class AdminRegisterRequest {
 
@@ -14,7 +14,9 @@ public class AdminRegisterRequest {
     @Size(min = 2, max = 100, message = "Name must be between 2 and 100 characters")
     private String name;
 
-    @NotBlank(message = "University email is required")
+    @NotBlank(message = "Mobile number is required")
+    private String mobileNumber;
+
     @Email(message = "Email must be valid")
     private String email;
 
@@ -27,55 +29,23 @@ public class AdminRegisterRequest {
     @Deprecated(forRemoval = false)
     private String registrationKey;
 
-    public AdminRegisterRequest() {
-    }
+    public AdminRegisterRequest() {}
 
-    public AdminRegisterRequest(String name, String email, String password, String confirmPassword,
-            String registrationKey) {
-        this.name = name;
-        this.email = email;
-        this.password = password;
-        this.confirmPassword = confirmPassword;
-        this.registrationKey = registrationKey;
-    }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
 
-    public String getName() {
-        return name;
-    }
+    public String getMobileNumber() { return mobileNumber; }
+    public void setMobileNumber(String mobileNumber) { this.mobileNumber = mobileNumber; }
 
-    public void setName(String name) {
-        this.name = name;
-    }
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
 
-    public String getEmail() {
-        return email;
-    }
+    public String getPassword() { return password; }
+    public void setPassword(String password) { this.password = password; }
 
-    public void setEmail(String email) {
-        this.email = email;
-    }
+    public String getConfirmPassword() { return confirmPassword; }
+    public void setConfirmPassword(String confirmPassword) { this.confirmPassword = confirmPassword; }
 
-    public String getPassword() {
-        return password;
-    }
-
-    public void setPassword(String password) {
-        this.password = password;
-    }
-
-    public String getConfirmPassword() {
-        return confirmPassword;
-    }
-
-    public void setConfirmPassword(String confirmPassword) {
-        this.confirmPassword = confirmPassword;
-    }
-
-    public String getRegistrationKey() {
-        return registrationKey;
-    }
-
-    public void setRegistrationKey(String registrationKey) {
-        this.registrationKey = registrationKey;
-    }
+    public String getRegistrationKey() { return registrationKey; }
+    public void setRegistrationKey(String registrationKey) { this.registrationKey = registrationKey; }
 }

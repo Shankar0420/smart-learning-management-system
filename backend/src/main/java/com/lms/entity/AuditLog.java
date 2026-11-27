@@ -18,8 +18,11 @@ public class AuditLog {
     @JoinColumn(name = "user_id")
     private User user;
 
-    @Column(name = "user_email", nullable = false)
+    @Column(name = "user_email", nullable = true)
     private String userEmail;
+
+    @Column(name = "actor_mobile", length = 20)
+    private String actorMobile;
 
     @Column(nullable = false, length = 100)
     private String action;
@@ -82,6 +85,14 @@ public class AuditLog {
 
     public void setUserEmail(String userEmail) {
         this.userEmail = userEmail;
+    }
+
+    public String getActorMobile() {
+        return actorMobile;
+    }
+
+    public void setActorMobile(String actorMobile) {
+        this.actorMobile = actorMobile;
     }
 
     public String getAction() {

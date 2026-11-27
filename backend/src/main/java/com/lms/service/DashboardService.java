@@ -32,6 +32,8 @@ public class DashboardService {
     private final QuizRepository quizRepository;
     private final QuizAttemptRepository quizAttemptRepository;
     private final AssignmentRepository assignmentRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final NotificationRepository notificationRepository;
 
     public DashboardService(UserRepository userRepository,
                             CourseRepository courseRepository,
@@ -45,7 +47,9 @@ public class DashboardService {
                             StudyMaterialRepository studyMaterialRepository,
                             QuizRepository quizRepository,
                             QuizAttemptRepository quizAttemptRepository,
-                            AssignmentRepository assignmentRepository) {
+                            AssignmentRepository assignmentRepository,
+                            PasswordResetTokenRepository passwordResetTokenRepository,
+                            NotificationRepository notificationRepository) {
         this.userRepository = userRepository;
         this.courseRepository = courseRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -59,11 +63,13 @@ public class DashboardService {
         this.quizRepository = quizRepository;
         this.quizAttemptRepository = quizAttemptRepository;
         this.assignmentRepository = assignmentRepository;
+        this.passwordResetTokenRepository = passwordResetTokenRepository;
+        this.notificationRepository = notificationRepository;
     }
 
     public StudentDashboardResponse getStudentDashboard(String studentEmail) {
-        User student = userRepository.findByEmail(studentEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found with email: " + studentEmail));
+        User student = userRepository.findByLoginIdentifier(studentEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentEmail));
 
         List<Enrollment> enrollments = enrollmentRepository.findByStudent(student);
         long totalEnrolledCourses = enrollments.size();
@@ -114,7 +120,9 @@ public class DashboardService {
                 recentGrades,
                 courseProgressList
         );
-        response.setProfessionalId(student.getProfessionalId());
+        response.setMobileNumber(student.getMobileNumber());
+        response.setStudentId(student.getDisplayId());
+        response.setProfessionalId(student.getDisplayId());
         response.setAvailableMaterialsCount(availableMaterialsCount);
         response.setPublishedQuizzesCount(publishedQuizzesCount);
         response.setTotalAssignmentsCount(totalAssignmentsCount);
@@ -184,8 +192,8 @@ public class DashboardService {
     }
 
     public TeacherDashboardResponse getTeacherDashboard(String teacherEmail) {
-        User teacher = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Teacher not found with email: " + teacherEmail));
+        User teacher = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Teacher not found: " + teacherEmail));
 
         long totalCourses = courseRepository.countByTeacher(teacher);
 
@@ -238,6 +246,20 @@ public class DashboardService {
         );
         response.setActiveAccounts(activeAccounts);
         response.setInactiveAccounts(inactiveAccounts);
+        response.setRejectedRegistrations(
+                userRepository.countByRoleAndApprovalStatus(Role.STUDENT, ApprovalStatus.REJECTED)
+                        + userRepository.countByRoleAndApprovalStatus(Role.TEACHER, ApprovalStatus.REJECTED)
+        );
+        response.setPendingPasswordRecoveries(
+                passwordResetTokenRepository.countByStatus(com.lms.entity.PasswordResetToken.STATUS_PENDING)
+        );
+        response.setTotalMaterials(studyMaterialRepository.count());
+        response.setTotalQuizzes(quizRepository.count());
+        response.setTotalAssignments(assignmentRepository.count());
+        long secAlerts = userRepository.findFirstByRole(Role.SUPER_ADMIN)
+                .map(sa -> notificationRepository.countByUserIdAndCategoryAndReadStatusFalse(sa.getId(), "SECURITY"))
+                .orElse(0L);
+        response.setSecurityAlertsCount(secAlerts);
         return response;
     }
 

@@ -26,7 +26,7 @@ public class AttendanceController {
     }
 
     @PostMapping("/courses/{courseId}/sessions")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<AttendanceSessionResponse> createSession(
             @PathVariable Long courseId,
             @Valid @RequestBody AttendanceSessionRequest request,
@@ -36,7 +36,7 @@ public class AttendanceController {
     }
 
     @GetMapping("/courses/{courseId}/sessions")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN') or hasRole('STUDENT')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN') or hasRole('STUDENT')")
     public ResponseEntity<List<AttendanceSessionResponse>> getCourseSessions(
             @PathVariable Long courseId,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -44,7 +44,7 @@ public class AttendanceController {
     }
 
     @GetMapping("/sessions/{sessionId}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<AttendanceSessionResponse> getSession(
             @PathVariable Long sessionId,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -52,7 +52,7 @@ public class AttendanceController {
     }
 
     @PutMapping("/sessions/{sessionId}/records/{studentId}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<AttendanceSessionResponse> updateStudentRecord(
             @PathVariable Long sessionId,
             @PathVariable Long studentId,

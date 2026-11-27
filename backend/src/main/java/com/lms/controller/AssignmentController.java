@@ -36,7 +36,7 @@ public class AssignmentController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<AssignmentResponse> updateAssignment(@PathVariable Long id,
                                                                @Valid @RequestBody AssignmentRequest request,
                                                                @AuthenticationPrincipal UserDetails userDetails) {
@@ -45,7 +45,7 @@ public class AssignmentController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<MessageResponse> deleteAssignment(@PathVariable Long id,
                                                             @AuthenticationPrincipal UserDetails userDetails) {
         assignmentService.deleteAssignment(id, userDetails.getUsername());
@@ -108,14 +108,14 @@ public class AssignmentController {
     }
 
     @GetMapping("/{id}/submissions")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<List<AssignmentSubmissionResponse>> getSubmissions(@PathVariable Long id,
                                                                              @AuthenticationPrincipal UserDetails userDetails) {
         return ResponseEntity.ok(assignmentService.getSubmissionsByAssignment(id, userDetails.getUsername()));
     }
 
     @PostMapping("/submissions/{id}/grade")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<AssignmentSubmissionResponse> gradeSubmission(@PathVariable Long id,
                                                                         @Valid @RequestBody GradeSubmissionRequest request,
                                                                         @AuthenticationPrincipal UserDetails userDetails) {

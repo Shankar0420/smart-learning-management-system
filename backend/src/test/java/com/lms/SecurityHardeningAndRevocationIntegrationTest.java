@@ -72,6 +72,7 @@ public class SecurityHardeningAndRevocationIntegrationTest {
     @Test
     void testSecurityPropertiesValidatorFailsFastOnMissingShortOrBannedSecrets() {
         SecurityPropertiesValidator validator = new SecurityPropertiesValidator();
+        ReflectionTestUtils.setField(validator, "superAdminMobile", "9905340058");
 
         // Missing or null secret
         ReflectionTestUtils.setField(validator, "jwtSecret", null);
@@ -113,12 +114,14 @@ public class SecurityHardeningAndRevocationIntegrationTest {
 
     @Test
     void testPublicRegistrationCannotAssignAdminRoleEvenWithTamperedPayload() throws Exception {
+        String mobile = "9240000101";
         String email = "escalate." + System.currentTimeMillis() + "@lms.com";
         Map<String, Object> tamperedPayload = Map.of(
                 "name", "Privilege Escalation Attempt",
+                "mobileNumber", mobile,
                 "email", email,
                 "password", "SecurePass123!",
-                "role", "ADMIN"
+                "role", "SUPER_ADMIN"
         );
 
         mockMvc.perform(post("/api/auth/register")
@@ -128,10 +131,11 @@ public class SecurityHardeningAndRevocationIntegrationTest {
                 .andExpect(jsonPath("$.role").value("STUDENT"))
                 .andExpect(jsonPath("$.token").doesNotExist());
 
-        User saved = userRepository.findByEmail(email).orElseThrow();
+        User saved = userRepository.findByMobileNumber(mobile).orElseThrow();
         assertEquals(Role.STUDENT, saved.getRole());
         assertEquals(ApprovalStatus.PENDING, saved.getApprovalStatus());
         assertFalse(saved.isActive());
+        assertNull(saved.getSuperAdminSingleton());
     }
 
     @Test
@@ -139,14 +143,14 @@ public class SecurityHardeningAndRevocationIntegrationTest {
         String uid = UUID.randomUUID().toString().substring(0, 8);
         String email = "revoke." + uid + "@lms.com";
         String rawPass = "RevokeTest!2026";
-        User user = new User("Revoke Student " + uid, email, passwordEncoder.encode(rawPass), Role.STUDENT);
+        User user = new User("Revoke Student " + uid, "9240000201", email, passwordEncoder.encode(rawPass), Role.STUDENT);
         user.setApprovalStatus(ApprovalStatus.APPROVED);
         user.setActive(true);
         userRepository.save(user);
 
         // 1. Login to acquire live JWT
         LoginRequest login = new LoginRequest();
-        login.setEmail(email);
+        login.setMobileNumber("9240000201");
         login.setPassword(rawPass);
 
         MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
@@ -164,7 +168,7 @@ public class SecurityHardeningAndRevocationIntegrationTest {
         mockMvc.perform(get("/api/users/me")
                         .header("Authorization", "Bearer " + jwt))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value(email));
+                .andExpect(jsonPath("$.mobileNumber").value("9240000201"));
 
         // 3. Logout revokes this exact token
         mockMvc.perform(post("/api/auth/logout")
@@ -189,14 +193,15 @@ public class SecurityHardeningAndRevocationIntegrationTest {
     @Test
     void testInvalidTamperedWrongKeyAndDeactivatedUserTokensRejected() throws Exception {
         String uid = UUID.randomUUID().toString().substring(0, 8);
+        String mobile = "9240000301";
         String email = "deact." + uid + "@lms.com";
-        User target = new User("Target User", email, passwordEncoder.encode("TargetPass!2026"), Role.STUDENT);
+        User target = new User("Target User", mobile, email, passwordEncoder.encode("TargetPass!2026"), Role.STUDENT);
         target.setApprovalStatus(ApprovalStatus.APPROVED);
         target.setActive(true);
         target = userRepository.save(target);
 
-        String validUserJwt = jwtUtils.generateToken(email, "STUDENT", target.getTokenVersion());
-        String adminJwt = jwtUtils.generateToken("admin@lms.com", "ADMIN");
+        String validUserJwt = jwtUtils.generateToken("9240000301", "STUDENT", target.getTokenVersion());
+        String adminJwt = jwtUtils.generateToken("9905340058", "SUPER_ADMIN");
 
         // 1. Malformed token rejected
         mockMvc.perform(get("/api/users/me")
@@ -207,7 +212,7 @@ public class SecurityHardeningAndRevocationIntegrationTest {
         String rogueJwt = Jwts.builder()
                 .id(UUID.randomUUID().toString())
                 .issuer("galgotias-lms")
-                .subject(email)
+                .subject("9240000301")
                 .claim("role", "STUDENT")
                 .claim("tokenVersion", 1)
                 .issuedAt(new Date())
@@ -228,23 +233,25 @@ public class SecurityHardeningAndRevocationIntegrationTest {
                         .header("Authorization", "Bearer " + validUserJwt))
                 .andExpect(status().isUnauthorized());
 
-        // 4. Primary admin cannot be deactivated
-        User primaryAdmin = userRepository.findByEmail("admin@lms.com").orElseThrow();
+        // 4. Primary Super Admin cannot be deactivated
+        User primaryAdmin = userRepository.findByMobileNumber("9905340058").orElseThrow();
         mockMvc.perform(put("/api/admin/users/" + primaryAdmin.getId() + "/deactivate")
                         .header("Authorization", "Bearer " + adminJwt))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isForbidden());
     }
 
     @Test
     void testPasswordResetInvalidatesPreviouslyIssuedJwt() throws Exception {
         String uid = UUID.randomUUID().toString().substring(0, 8);
+        String mobile = "9240000401";
         String email = "pwreset." + uid + "@lms.com";
-        User user = new User("Reset User", email, passwordEncoder.encode("OldPass!2026"), Role.STUDENT);
+        User user = new User("Reset User", mobile, email, passwordEncoder.encode("OldPass!2026"), Role.STUDENT);
         user.setApprovalStatus(ApprovalStatus.APPROVED);
         user.setActive(true);
         user = userRepository.save(user);
 
-        String preResetJwt = jwtUtils.generateToken(email, "STUDENT", user.getTokenVersion());
+        String preResetJwt = jwtUtils.generateToken(mobile, "STUDENT", user.getTokenVersion());
+        String superAdminJwt = jwtUtils.generateToken("9905340058", "SUPER_ADMIN");
 
         mockMvc.perform(get("/api/users/me")
                         .header("Authorization", "Bearer " + preResetJwt))
@@ -252,19 +259,37 @@ public class SecurityHardeningAndRevocationIntegrationTest {
 
         mockMvc.perform(post("/api/auth/forgot-password")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new ForgotPasswordRequest(email))))
+                        .content(objectMapper.writeValueAsString(new ForgotPasswordRequest(mobile))))
                 .andExpect(status().isOk());
 
-        User finalUser = user;
-        String resetToken = passwordResetTokenRepository.findAll().stream()
-                .filter(t -> t.getUser().getId().equals(finalUser.getId()) && !t.isUsed())
-                .findFirst()
-                .orElseThrow()
-                .getToken();
+        MvcResult qRes = mockMvc.perform(get("/api/admin/password-recovery")
+                        .header("Authorization", "Bearer " + superAdminJwt))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode qArr = objectMapper.readTree(qRes.getResponse().getContentAsString());
+        long recId = -1;
+        for (JsonNode n : qArr) {
+            if (mobile.equals(n.path("mobileNumber").asText()) && "PENDING_VERIFICATION".equals(n.path("status").asText())) {
+                recId = n.get("id").asLong();
+                break;
+            }
+        }
+        assertTrue(recId > 0);
+
+        MvcResult appRes = mockMvc.perform(post("/api/admin/password-recovery/" + recId + "/approve")
+                        .header("Authorization", "Bearer " + superAdminJwt))
+                .andExpect(status().isOk())
+                .andReturn();
+        String resetToken = objectMapper.readTree(appRes.getResponse().getContentAsString())
+                .get("oneTimeResetCode").asText();
+
+        ResetPasswordRequest resetReq = new ResetPasswordRequest(resetToken, "BrandNewPass!2026");
+        resetReq.setMobileNumber(mobile);
+        resetReq.setConfirmPassword("BrandNewPass!2026");
 
         mockMvc.perform(post("/api/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new ResetPasswordRequest(resetToken, "BrandNewPass!2026"))))
+                        .content(objectMapper.writeValueAsString(resetReq)))
                 .andExpect(status().isOk());
 
         // Pre-reset JWT must now be rejected due to tokenVersion increment
@@ -279,7 +304,7 @@ public class SecurityHardeningAndRevocationIntegrationTest {
         String expiredJwt = Jwts.builder()
                 .id(UUID.randomUUID().toString())
                 .issuer(configuredJwtIssuer)
-                .subject("admin@lms.com")
+                .subject("9905340058")
                 .claim("role", "ADMIN")
                 .claim("tokenVersion", 1)
                 .issuedAt(new Date(System.currentTimeMillis() - 120_000))
@@ -297,12 +322,13 @@ public class SecurityHardeningAndRevocationIntegrationTest {
 
         // 2. PENDING account holding a signed token must still be rejected with 401
         String uid = UUID.randomUUID().toString().substring(0, 8);
-        User pendingUser = new User("Pending Stu", "pending." + uid + "@lms.com", passwordEncoder.encode("PendPass!2026"), Role.STUDENT);
+        String mobile = "9240000501";
+        User pendingUser = new User("Pending Stu", mobile, "pending." + uid + "@lms.com", passwordEncoder.encode("PendPass!2026"), Role.STUDENT);
         pendingUser.setApprovalStatus(ApprovalStatus.PENDING);
         pendingUser.setActive(false);
         pendingUser = userRepository.save(pendingUser);
 
-        String pendingJwt = jwtUtils.generateToken(pendingUser.getEmail(), "STUDENT", pendingUser.getTokenVersion());
+        String pendingJwt = jwtUtils.generateToken(pendingUser.getMobileNumber(), "STUDENT", pendingUser.getTokenVersion());
         mockMvc.perform(get("/api/users/me")
                         .header("Authorization", "Bearer " + pendingJwt))
                 .andExpect(status().isUnauthorized());

@@ -43,9 +43,9 @@ public class AssignmentService {
     }
 
     public List<AssignmentResponse> getAllAssignments(String userEmail) {
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
-        if (user.getRole() == Role.ADMIN) {
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
+        if (user.isAdminOrSuperAdmin()) {
             return assignmentRepository.findAll().stream().map(this::mapToResponse).collect(Collectors.toList());
         } else if (user.getRole() == Role.TEACHER) {
             List<Course> courses = courseRepository.findByTeacher(user);
@@ -82,10 +82,10 @@ public class AssignmentService {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + courseId));
 
-        User user = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User user = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
-        if (user.getRole() != Role.ADMIN && !course.getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !course.getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Only the course teacher can create assignments for this course");
         }
 
@@ -109,10 +109,10 @@ public class AssignmentService {
         Assignment assignment = assignmentRepository.findById(assignmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assignment not found with id: " + assignmentId));
 
-        User user = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User user = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
-        if (user.getRole() != Role.ADMIN && !assignment.getCourse().getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !assignment.getCourse().getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Only the course teacher can edit this assignment");
         }
 
@@ -130,10 +130,10 @@ public class AssignmentService {
         Assignment assignment = assignmentRepository.findById(assignmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assignment not found with id: " + assignmentId));
 
-        User user = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User user = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
-        if (user.getRole() != Role.ADMIN && !assignment.getCourse().getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !assignment.getCourse().getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Only the course teacher can delete this assignment");
         }
 
@@ -163,10 +163,10 @@ public class AssignmentService {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + courseId));
 
-        User user = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User user = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
-        if (user.getRole() != Role.ADMIN && !course.getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !course.getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Only the course teacher can create assignments for this course");
         }
 
@@ -202,8 +202,8 @@ public class AssignmentService {
         Assignment assignment = assignmentRepository.findById(assignmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assignment not found with id: " + assignmentId));
 
-        User student = userRepository.findByEmail(studentEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found with email: " + studentEmail));
+        User student = userRepository.findByLoginIdentifier(studentEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentEmail));
 
         if (student.getRole() != Role.STUDENT) {
             throw new ForbiddenException("Only students can submit assignments");
@@ -281,12 +281,12 @@ public class AssignmentService {
         AssignmentSubmission submission = submissionRepository.findById(submissionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Submission not found with id: " + submissionId));
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         boolean isStudentOwner = submission.getStudent().getId().equals(user.getId());
         boolean isCourseTeacher = submission.getAssignment().getCourse().getTeacher().getId().equals(user.getId());
-        boolean isAdmin = user.getRole() == Role.ADMIN;
+        boolean isAdmin = user.isAdminOrSuperAdmin();
 
         if (!isStudentOwner && !isCourseTeacher && !isAdmin) {
             throw new ForbiddenException("You are not authorized to download this submission file");
@@ -304,8 +304,8 @@ public class AssignmentService {
         Assignment assignment = assignmentRepository.findById(assignmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assignment not found with id: " + assignmentId));
 
-        User student = userRepository.findByEmail(studentEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found with email: " + studentEmail));
+        User student = userRepository.findByLoginIdentifier(studentEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentEmail));
 
         if (student.getRole() != Role.STUDENT) {
             throw new ForbiddenException("Only students can submit assignments");
@@ -345,10 +345,10 @@ public class AssignmentService {
         Assignment assignment = assignmentRepository.findById(assignmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assignment not found with id: " + assignmentId));
 
-        User user = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User user = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
-        if (user.getRole() != Role.ADMIN && !assignment.getCourse().getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !assignment.getCourse().getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Only the course teacher can view submissions for this assignment");
         }
 
@@ -362,11 +362,11 @@ public class AssignmentService {
         AssignmentSubmission submission = submissionRepository.findById(submissionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Submission not found with id: " + submissionId));
 
-        User user = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User user = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
         Assignment assignment = submission.getAssignment();
-        if (user.getRole() != Role.ADMIN && !assignment.getCourse().getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !assignment.getCourse().getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Only the course teacher can grade this submission");
         }
 
@@ -394,8 +394,8 @@ public class AssignmentService {
     }
 
     public AssignmentSubmissionResponse getMySubmission(Long assignmentId, String studentEmail) {
-        User student = userRepository.findByEmail(studentEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + studentEmail));
+        User student = userRepository.findByLoginIdentifier(studentEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + studentEmail));
         Assignment assignment = assignmentRepository.findById(assignmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assignment not found with id: " + assignmentId));
         enrollmentService.checkStudentEnrollmentOrTeacherAdmin(assignment.getCourse().getId(), studentEmail);

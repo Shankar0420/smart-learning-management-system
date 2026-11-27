@@ -1,21 +1,18 @@
 package com.lms.dto;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
 public class ForgotPasswordRequest {
 
-    @NotBlank(message = "Email is required")
-    @Email(message = "Email must be a valid email address")
-    private String email;
+    @NotBlank(message = "Mobile number is required")
+    private String mobileNumber;
 
     public ForgotPasswordRequest() {}
 
-    public ForgotPasswordRequest(String email) {
-        this.email = email;
+    public ForgotPasswordRequest(String mobileNumber) {
+        this.mobileNumber = mobileNumber;
     }
 
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
+    public String getMobileNumber() { return mobileNumber; }
+    public void setMobileNumber(String mobileNumber) { this.mobileNumber = mobileNumber; }
 }
-

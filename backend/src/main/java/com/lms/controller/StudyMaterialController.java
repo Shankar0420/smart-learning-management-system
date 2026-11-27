@@ -32,7 +32,7 @@ public class StudyMaterialController {
     }
 
     @PostMapping(value = "/courses/{courseId}/materials", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<StudyMaterialResponse> uploadMaterial(
             @PathVariable Long courseId,
             @RequestParam("file") MultipartFile file,
@@ -51,7 +51,7 @@ public class StudyMaterialController {
     }
 
     @PutMapping("/materials/{id}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<StudyMaterialResponse> updateMaterial(
             @PathVariable Long id,
             @RequestBody Map<String, Object> payload,
@@ -69,7 +69,7 @@ public class StudyMaterialController {
     }
 
     @PutMapping(value = "/materials/{id}/replace-file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<StudyMaterialResponse> replaceMaterialFile(
             @PathVariable Long id,
             @RequestParam("file") MultipartFile file,
@@ -109,7 +109,7 @@ public class StudyMaterialController {
     }
 
     @GetMapping("/teacher/materials")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<List<StudyMaterialResponse>> getTeacherMaterials(@AuthenticationPrincipal UserDetails userDetails) {
         return ResponseEntity.ok(studyMaterialService.getMaterialsByTeacher(userDetails.getUsername()));
     }
@@ -151,7 +151,7 @@ public class StudyMaterialController {
     }
 
     @DeleteMapping("/materials/{id}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<MessageResponse> deleteMaterial(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails userDetails) {

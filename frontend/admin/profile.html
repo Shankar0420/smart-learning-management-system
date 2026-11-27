@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Admin Profile - Galgotias LMS</title>
+    <title>Super Admin Profile - Galgotias LMS</title>
     <link rel="stylesheet" href="/css/style.css" />
     <link rel="stylesheet" href="/css/components.css" />
     <link rel="stylesheet" href="/css/dashboard.css" />
@@ -15,59 +15,63 @@
 
       <div class="dashboard-main">
         <div id="header-container">
-          <span id="page-title-text" class="hidden">Administrator Profile</span>
+          <span id="page-title-text" class="hidden">Super Administrator Profile</span>
         </div>
 
-        <main class="dashboard-content" style="max-width: 800px;">
-          <div style="margin-bottom: 2rem;">
-            <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--dark);">Administrator Profile</h2>
-            <p class="text-muted" style="font-size: 0.875rem;">University system administrator credentials and access scope</p>
+        <main class="dashboard-content">
+          <div class="flex items-center justify-between flex-wrap gap-4" style="margin-bottom: 1.5rem;">
+            <div>
+              <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--dark);">Account Profile &amp; Security</h2>
+              <p class="text-muted" style="font-size: 0.875rem;">Exclusive governance profile linked to your registered 10-digit mobile number</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="admin-change-pwd-btn" onclick="window.common.openChangePasswordDialog()">
+              🔐 Change Password
+            </button>
           </div>
 
-          <div class="card">
+          <div class="card" style="max-width: 720px;">
             <div class="card-header">
-              <h3 class="card-title">Superuser Account</h3>
-              <span class="badge badge-danger">ADMIN</span>
+              <h3 class="card-title">Protected Administrator Details</h3>
+              <span class="badge badge-danger" id="admin-profile-role-badge">SUPER_ADMIN</span>
             </div>
             <div class="card-body">
               <div class="flex items-center gap-4" style="margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border-color);">
-                <div class="user-avatar-circle" id="admin-profile-avatar" style="width: 64px; height: 64px; font-size: 1.5rem; background-color: #7f1d1d; color: #fecaca;">A</div>
+                <div class="user-avatar-circle" id="admin-profile-avatar" style="width: 64px; height: 64px; font-size: 1.5rem; background: #4c1d95; color: #fff;">S</div>
                 <div>
                   <h3 id="admin-profile-name" style="font-size: 1.25rem; font-weight: 700; color: var(--dark);">-</h3>
-                  <span class="badge badge-danger" style="margin-top: 0.25rem;">SYSTEM ADMINISTRATOR</span>
+                  <span class="badge badge-danger" id="admin-profile-role-pill" style="margin-top: 0.25rem;">EXCLUSIVE SUPER ADMINISTRATOR</span>
                 </div>
               </div>
 
-              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem;">
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem;">
                 <div>
-                  <label class="form-label text-muted">Admin Email</label>
-                  <p id="admin-profile-email" style="font-weight: 600; color: var(--dark); font-size: 1rem;">-</p>
+                  <label class="text-muted" style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">Authorized Mobile (Login ID)</label>
+                  <p id="admin-profile-mobile" class="tabular-nums" style="font-weight: 700; color: var(--primary); font-size: 1.05rem; font-family: monospace;">-</p>
                 </div>
-
                 <div>
-                  <label class="form-label text-muted">Authority Level</label>
-                  <p style="font-weight: 600; color: var(--danger); font-size: 1rem;">Full Administrative Control (RBAC)</p>
+                  <label class="text-muted" style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">Governance ID</label>
+                  <p id="admin-profile-id" class="tabular-nums" style="font-weight: 600; color: var(--dark); font-size: 1rem; font-family: monospace;">-</p>
                 </div>
-
                 <div>
-                  <label class="form-label text-muted">Institution</label>
-                  <p style="font-weight: 600; color: var(--dark); font-size: 1rem;">Galgotias University</p>
+                  <label class="text-muted" style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">Optional Email</label>
+                  <p id="admin-profile-email" style="font-weight: 600; color: var(--dark); font-size: 1rem;">Not provided</p>
                 </div>
-
                 <div>
-                  <label class="form-label text-muted">Database Engine</label>
-                  <p style="font-weight: 600; color: var(--dark); font-size: 1rem;">MariaDB (lms_db)</p>
+                  <label class="text-muted" style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">Account Protection Status</label>
+                  <p id="admin-profile-status" style="font-weight: 600; color: var(--success); font-size: 1rem;">Active · Locked Singleton</p>
                 </div>
-              </div>
-
-              <div class="alert alert-info" style="margin-top: 2rem; margin-bottom: 0;">
-                <span>🔒 Secure administration. Authorization is strictly verified on every API request by Spring Security.</span>
+                <div>
+                  <label class="text-muted" style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">Initialized On</label>
+                  <p id="admin-profile-created" style="font-weight: 600; color: var(--dark); font-size: 1rem;">-</p>
+                </div>
               </div>
             </div>
           </div>
         </main>
       </div>
     </div>
+
+    <div id="toast-container"></div>
 
     <script src="/js/config.js"></script>
     <script src="/js/api.js"></script>

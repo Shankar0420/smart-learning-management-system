@@ -28,10 +28,18 @@ public class AuditLogService {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void logAction(String userEmail, String action, String entityType, String entityId, String details, String ipAddress) {
+    public void logAction(String actorIdentifier, String action, String entityType, String entityId, String details, String ipAddress) {
         try {
-            User user = userRepository.findByEmail(userEmail).orElse(null);
-            AuditLog auditLog = new AuditLog(user, userEmail != null ? userEmail : "SYSTEM", action, entityType, entityId, details, ipAddress);
+            User user = actorIdentifier != null ? userRepository.findByLoginIdentifier(actorIdentifier).orElse(null) : null;
+            String mobile = (user != null && user.getMobileNumber() != null)
+                    ? user.getMobileNumber()
+                    : (actorIdentifier != null ? actorIdentifier : "SYSTEM");
+            String emailOrIdentifier = (user != null && user.getEmail() != null && !user.getEmail().isBlank())
+                    ? user.getEmail()
+                    : mobile;
+
+            AuditLog auditLog = new AuditLog(user, emailOrIdentifier, action, entityType, entityId, details, ipAddress);
+            auditLog.setActorMobile(mobile);
             auditLogRepository.save(auditLog);
         } catch (Exception e) {
             log.warn("Failed to persist audit log: {}", e.getMessage());
@@ -45,18 +53,33 @@ public class AuditLogService {
                 .collect(Collectors.toList());
     }
 
-    private AuditLogResponse mapToResponse(AuditLog log) {
+    @Transactional(readOnly = true)
+    public List<AuditLogResponse> getSecurityLogs() {
+        return auditLogRepository.findTop50ByOrderByCreatedAtDesc().stream()
+                .filter(l -> l.getAction() != null && (
+                        l.getAction().contains("SECURITY")
+                                || l.getAction().contains("FAILED")
+                                || l.getAction().contains("PASSWORD")
+                                || l.getAction().contains("SUPER_ADMIN")
+                                || l.getAction().contains("REJECTED")
+                                || l.getAction().contains("DEACTIVATE")))
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    private AuditLogResponse mapToResponse(AuditLog entry) {
+        String actorLabel = entry.getActorMobile() != null ? entry.getActorMobile() : entry.getUserEmail();
         return new AuditLogResponse(
-                log.getId(),
-                log.getUser() != null ? log.getUser().getId() : null,
-                log.getUserEmail(),
-                log.getAction(),
-                log.getEntityType(),
-                log.getEntityId(),
-                log.getDetails(),
-                log.getIpAddress(),
-                log.getCreatedAt()
+                entry.getId(),
+                entry.getUser() != null ? entry.getUser().getId() : null,
+                actorLabel,
+                entry.getActorMobile(),
+                entry.getAction(),
+                entry.getEntityType(),
+                entry.getEntityId(),
+                entry.getDetails(),
+                entry.getIpAddress(),
+                entry.getCreatedAt()
         );
     }
 }
-

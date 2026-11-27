@@ -46,6 +46,12 @@ public class SecurityPropertiesValidator implements BeanFactoryPostProcessor, En
     @Value("${app.admin.registration-key:}")
     private String adminRegistrationKey;
 
+    @Value("${app.super-admin.mobile:9905340058}")
+    private String superAdminMobile;
+
+    @Value("${app.super-admin.initial-password:}")
+    private String superAdminInitialPassword;
+
     @Override
     public void setEnvironment(Environment environment) {
         this.environment = environment;
@@ -69,6 +75,16 @@ public class SecurityPropertiesValidator implements BeanFactoryPostProcessor, En
                 this.adminRegistrationKey = environment.getProperty("app.admin.registration-key", "");
             } catch (IllegalArgumentException ex) {
                 this.adminRegistrationKey = "";
+            }
+            try {
+                this.superAdminMobile = environment.getProperty("app.super-admin.mobile", "9905340058");
+            } catch (IllegalArgumentException ex) {
+                this.superAdminMobile = "9905340058";
+            }
+            try {
+                this.superAdminInitialPassword = environment.getProperty("app.super-admin.initial-password", "");
+            } catch (IllegalArgumentException ex) {
+                this.superAdminInitialPassword = "";
             }
         }
         validateSecurityConfiguration();
@@ -108,6 +124,22 @@ public class SecurityPropertiesValidator implements BeanFactoryPostProcessor, En
             throw new IllegalStateException(
                     "Startup aborted: app.admin.registration-key must not use a hardcoded or leaked default value."
             );
+        }
+
+        String normalizedSuperMobile = com.lms.util.MobileNumberUtils.normalizeBestEffort(superAdminMobile);
+        if (!com.lms.util.MobileNumberUtils.isValidTenDigitMobile(normalizedSuperMobile)) {
+            throw new IllegalStateException(
+                    "Startup aborted: SUPER_ADMIN_MOBILE (app.super-admin.mobile) must be a valid 10-digit mobile number."
+            );
+        }
+
+        if (superAdminInitialPassword != null && !superAdminInitialPassword.isBlank()) {
+            String trimmedSuperPass = superAdminInitialPassword.trim();
+            if (isPlaceholderOrDisallowed(trimmedSuperPass) || trimmedSuperPass.length() < 6) {
+                throw new IllegalStateException(
+                        "Startup aborted: SUPER_ADMIN_INITIAL_PASSWORD must be at least 6 characters and not a placeholder value."
+                );
+            }
         }
     }
 

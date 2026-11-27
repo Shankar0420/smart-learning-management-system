@@ -48,7 +48,7 @@ public class CertificateService {
     }
 
     public List<CertificateResponse> getStudentCertificates(String studentEmail) {
-        User student = userRepository.findByEmail(studentEmail)
+        User student = userRepository.findByLoginIdentifier(studentEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentEmail));
 
         return certificateRepository.findByStudentIdOrderByIssuedAtDesc(student.getId()).stream()
@@ -58,7 +58,7 @@ public class CertificateService {
 
     @Transactional
     public CertificateResponse generateCertificate(Long courseId, String studentEmail) {
-        User student = userRepository.findByEmail(studentEmail)
+        User student = userRepository.findByLoginIdentifier(studentEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentEmail));
 
         if (student.getRole() != Role.STUDENT) {
@@ -78,7 +78,7 @@ public class CertificateService {
             return mapToResponse(existing);
         }
 
-        CourseProgressResponse progress = progressService.getCourseProgress(courseId, student.getEmail());
+        CourseProgressResponse progress = progressService.getCourseProgress(courseId, student.getMobileNumber());
         if (progress.getTotalLessons() <= 0 || progress.getProgressPercentage() < 100) {
             throw new BadRequestException("Certificate can only be issued upon 100% course syllabus completion (Current progress: " + progress.getProgressPercentage() + "%)");
         }
@@ -112,7 +112,8 @@ public class CertificateService {
         res.setCertificateCode(c.getCertificateCode());
         res.setStudentId(c.getStudent().getId());
         res.setStudentName(c.getStudent().getName());
-        res.setStudentEmail(c.getStudent().getEmail());
+        res.setStudentMobileNumber(c.getStudent().getMobileNumber());
+        res.setStudentEmail(c.getStudent().getEmail() != null ? c.getStudent().getEmail() : c.getStudent().getMobileNumber());
         res.setCourseId(c.getCourse().getId());
         res.setCourseTitle(c.getCourse().getTitle());
         res.setTeacherName(c.getCourse().getTeacher() != null ? c.getCourse().getTeacher().getName() : "Faculty");

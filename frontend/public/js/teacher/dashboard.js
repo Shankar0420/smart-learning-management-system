@@ -9,9 +9,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   window.common.initDashboardLayout("TEACHER", "dashboard");
 
   const user = window.auth.getCurrentUser();
-  if (user && user.name) {
-    const idSuffix = user.professionalId ? ` (ID: ${user.professionalId})` : "";
-    document.getElementById("teacher-welcome-heading").innerText = `Faculty Portal · Professor ${user.name}${idSuffix}`;
+  if (user && (user.name || user.mobileNumber)) {
+    const teacherId = user.teacherId || user.mobileNumber || user.professionalId;
+    const idSuffix = teacherId ? ` (Teacher ID: ${teacherId})` : "";
+    document.getElementById("teacher-welcome-heading").innerText = `Faculty Portal · Professor ${user.name || user.mobileNumber}${idSuffix}`;
   }
 
   await loadTeacherDashboard();

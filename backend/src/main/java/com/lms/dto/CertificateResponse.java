@@ -8,6 +8,7 @@ public class CertificateResponse {
     private String certificateCode;
     private Long studentId;
     private String studentName;
+    private String studentMobileNumber;
     private String studentEmail;
     private Long courseId;
     private String courseTitle;
@@ -30,6 +31,9 @@ public class CertificateResponse {
 
     public String getStudentName() { return studentName; }
     public void setStudentName(String studentName) { this.studentName = studentName; }
+
+    public String getStudentMobileNumber() { return studentMobileNumber; }
+    public void setStudentMobileNumber(String studentMobileNumber) { this.studentMobileNumber = studentMobileNumber; }
 
     public String getStudentEmail() { return studentEmail; }
     public void setStudentEmail(String studentEmail) { this.studentEmail = studentEmail; }

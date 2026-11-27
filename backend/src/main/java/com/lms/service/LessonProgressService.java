@@ -45,8 +45,8 @@ public class LessonProgressService {
         Lesson lesson = lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found with id: " + lessonId));
 
-        User student = userRepository.findByEmail(studentEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found with email: " + studentEmail));
+        User student = userRepository.findByLoginIdentifier(studentEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentEmail));
 
         if (student.getRole() != Role.STUDENT) {
             throw new ForbiddenException("Only students can mark lessons as completed");
@@ -77,8 +77,8 @@ public class LessonProgressService {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + courseId));
 
-        User student = userRepository.findByEmail(studentEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found with email: " + studentEmail));
+        User student = userRepository.findByLoginIdentifier(studentEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentEmail));
 
         // Calculated directly from MariaDB data
         long totalLessons = lessonRepository.countByCourseId(courseId);

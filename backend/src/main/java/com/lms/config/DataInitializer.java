@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 
 @Component
+@org.springframework.core.annotation.Order(org.springframework.core.Ordered.LOWEST_PRECEDENCE)
 @ConditionalOnProperty(name = "app.seed.enabled", havingValue = "true")
 public class DataInitializer implements CommandLineRunner {
 
@@ -76,21 +77,42 @@ public class DataInitializer implements CommandLineRunner {
             throw new IllegalStateException("Seed credentials must be explicitly configured when app.seed.enabled=true");
         }
 
-        // 1. Seed Users (1 Admin, 1 Teacher, 2 Students)
-        User admin = new User("System Admin", "admin@lms.com", passwordEncoder.encode(seedAdminPassword), Role.ADMIN);
-        User teacher = new User("Dr. Ramesh Sharma", "teacher@lms.com", passwordEncoder.encode(seedTeacherPassword), Role.TEACHER);
+        // 1. Seed Test Users (1 Super Admin 9905340058, 1 Teacher 9123456780, 2 Students 9876543210 & 9876543211)
+        User admin = new User("Super Administrator", "9905340058", "admin@lms.com", passwordEncoder.encode(seedAdminPassword), Role.SUPER_ADMIN);
+        admin.setDepartment("University Administration");
+        admin.setDesignation("Super Administrator");
+        admin.setSuperAdminSingleton(1);
+
+        User teacher = new User("Dr. Ramesh Sharma", "9123456780", "teacher@lms.com", passwordEncoder.encode(seedTeacherPassword), Role.TEACHER);
         teacher.setEmployeeId("EMP1001");
-        teacher.setProfessionalId("GUL-TEA-2026-001");
+        teacher.setProfessionalId("9123456780");
         teacher.setDepartment("School of Computing Science & Engineering");
+        teacher.setDesignation("Associate Professor");
+        teacher.setQualification("Ph.D. Computer Science");
+        teacher.setSpecialization("Java & Cloud Architecture");
         teacher.setApprovalStatus(ApprovalStatus.APPROVED);
-        User student1 = new User("Aman Kumar", "student1@lms.com", passwordEncoder.encode(seedStudentPassword), Role.STUDENT);
-        student1.setProfessionalId("GUL-STU-2026-001");
+
+        User student1 = new User("Aman Kumar", "9876543210", "student1@lms.com", passwordEncoder.encode(seedStudentPassword), Role.STUDENT);
+        student1.setProfessionalId("9876543210");
         student1.setEnrollmentNumber("ENR2026001");
-        student1.setDepartment("Computer Science");
-        User student2 = new User("Pooja Verma", "student2@lms.com", passwordEncoder.encode(seedStudentPassword), Role.STUDENT);
-        student2.setProfessionalId("GUL-STU-2026-002");
+        student1.setUniversity("Galgotias University");
+        student1.setDepartment("School of Computing Science & Engineering");
+        student1.setCourseName("B.Tech");
+        student1.setBranch("CSE");
+        student1.setSemester("4");
+        student1.setSection("A");
+        student1.setAcademicYear("2026-2027");
+
+        User student2 = new User("Pooja Verma", "9876543211", "student2@lms.com", passwordEncoder.encode(seedStudentPassword), Role.STUDENT);
+        student2.setProfessionalId("9876543211");
         student2.setEnrollmentNumber("ENR2026002");
-        student2.setDepartment("Information Technology");
+        student2.setUniversity("Galgotias University");
+        student2.setDepartment("School of Computing Science & Engineering");
+        student2.setCourseName("B.Tech");
+        student2.setBranch("IT");
+        student2.setSemester("4");
+        student2.setSection("B");
+        student2.setAcademicYear("2026-2027");
 
         userRepository.save(admin);
         teacher = userRepository.save(teacher);

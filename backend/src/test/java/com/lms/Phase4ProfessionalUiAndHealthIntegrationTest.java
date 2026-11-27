@@ -35,9 +35,9 @@ public class Phase4ProfessionalUiAndHealthIntegrationTest {
     @org.springframework.beans.factory.annotation.Value("${app.seed.student-password}")
     private String studentPassword;
 
-    private String loginAndGetToken(String email, String password) throws Exception {
+    private String loginAndGetToken(String mobileNumber, String password) throws Exception {
         LoginRequest req = new LoginRequest();
-        req.setEmail(email);
+        req.setMobileNumber(mobileNumber);
         req.setPassword(password);
 
         MvcResult result = mockMvc.perform(post("/api/auth/login")
@@ -63,7 +63,7 @@ public class Phase4ProfessionalUiAndHealthIntegrationTest {
 
     @Test
     public void testAdminDashboardContainsActiveAndInactiveAccountsMetrics() throws Exception {
-        String adminToken = loginAndGetToken("admin@lms.com", adminPassword);
+        String adminToken = loginAndGetToken("9905340058", adminPassword);
 
         mockMvc.perform(get("/api/admin/dashboard")
                         .header("Authorization", "Bearer " + adminToken))
@@ -78,7 +78,7 @@ public class Phase4ProfessionalUiAndHealthIntegrationTest {
 
     @Test
     public void testTeacherDashboardContainsMaterialsQuizzesAndAssignmentsMetrics() throws Exception {
-        String teacherToken = loginAndGetToken("teacher@lms.com", teacherPassword);
+        String teacherToken = loginAndGetToken("9123456780", teacherPassword);
 
         mockMvc.perform(get("/api/teacher/dashboard")
                         .header("Authorization", "Bearer " + teacherToken))
@@ -93,7 +93,7 @@ public class Phase4ProfessionalUiAndHealthIntegrationTest {
 
     @Test
     public void testStudentDashboardContainsAllRequiredMetricsAndProfessionalId() throws Exception {
-        String studentToken = loginAndGetToken("student1@lms.com", studentPassword);
+        String studentToken = loginAndGetToken("9876543210", studentPassword);
 
         mockMvc.perform(get("/api/student/dashboard")
                         .header("Authorization", "Bearer " + studentToken))
@@ -137,14 +137,14 @@ public class Phase4ProfessionalUiAndHealthIntegrationTest {
     @Test
     public void testErrorHandlingReturnsSanitizedMessageWithoutExposingInternalTraces() throws Exception {
         LoginRequest badReq = new LoginRequest();
-        badReq.setEmail("nonexistent@lms.com");
+        badReq.setMobileNumber("9000099999");
         badReq.setPassword("wrongpassword");
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(badReq)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("Invalid email or password"))
+                .andExpect(jsonPath("$.message").value("Invalid mobile number or password"))
                 .andExpect(jsonPath("$.stackTrace").doesNotExist())
                 .andExpect(jsonPath("$.trace").doesNotExist());
     }

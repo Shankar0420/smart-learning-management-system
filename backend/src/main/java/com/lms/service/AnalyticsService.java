@@ -51,7 +51,7 @@ public class AnalyticsService {
     }
 
     public StudentAnalyticsResponse getStudentAnalytics(String studentEmail) {
-        User student = userRepository.findByEmail(studentEmail)
+        User student = userRepository.findByLoginIdentifier(studentEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentEmail));
 
         List<Enrollment> enrollments = enrollmentRepository.findByStudentId(student.getId());
@@ -84,7 +84,7 @@ public class AnalyticsService {
 
         for (Enrollment e : enrollments) {
             Course c = e.getCourse();
-            CourseProgressResponse prog = progressService.getCourseProgress(c.getId(), student.getEmail());
+            CourseProgressResponse prog = progressService.getCourseProgress(c.getId(), student.getMobileNumber());
             if (prog.getProgressPercentage() >= 100) completedCourses++;
 
             double cAtt = courseAttMap.getOrDefault(c.getId(), 100.0);

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>User Management - Admin Portal</title>
+    <title>Approvals &amp; User Directory - Super Admin</title>
     <link rel="stylesheet" href="/css/style.css" />
     <link rel="stylesheet" href="/css/components.css" />
     <link rel="stylesheet" href="/css/dashboard.css" />
@@ -15,55 +15,46 @@
 
       <div class="dashboard-main">
         <div id="header-container">
-          <span id="page-title-text" class="hidden">User Management</span>
+          <span id="page-title-text" class="hidden">Approvals &amp; User Directory</span>
         </div>
 
         <main class="dashboard-content">
-          <div class="flex items-center justify-between flex-wrap gap-4" style="margin-bottom: 2rem;">
+          <div class="flex items-center justify-between flex-wrap gap-4" style="margin-bottom: 1.5rem;">
             <div>
-              <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--dark);">University User Accounts</h2>
-              <p class="text-muted" style="font-size: 0.875rem;">Manage active faculty and student accounts with MariaDB persistence</p>
+              <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--dark);">Approvals &amp; University Directory</h2>
+              <p class="text-muted" style="font-size: 0.875rem;">Review student &amp; faculty registrations, manage active accounts, and verify mobile IDs</p>
             </div>
-
-            <!-- Actions & Role Filter Tabs -->
-            <div class="flex items-center gap-3 flex-wrap">
-              <a href="/pages/register-admin.html" class="btn btn-sm btn-primary" style="background: #7c3aed; border-color: #6d28d9;">+ Register Administrator</a>
-              <div style="background: var(--bg-alt); padding: 0.25rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); display: flex; gap: 0.25rem; flex-wrap: wrap;">
-                <button id="filter-all" class="btn btn-sm btn-primary">All Users</button>
-                <button id="filter-admins" class="btn btn-sm btn-secondary" style="color: #6b21a8;">Admins</button>
-                <button id="filter-students" class="btn btn-sm btn-secondary">Students</button>
-                <button id="filter-teachers" class="btn btn-sm btn-secondary">Teachers</button>
-                <button id="filter-pending-teachers" class="btn btn-sm btn-secondary" style="color: #b45309;">⏳ Pending Teachers</button>
-                <button id="filter-pending-students" class="btn btn-sm btn-secondary" style="color: #1d4ed8;">⏳ Pending Students</button>
-                <button id="filter-active" class="btn btn-sm btn-secondary" style="color: #15803d;">Active</button>
-                <button id="filter-inactive" class="btn btn-sm btn-secondary" style="color: #b91c1c;">Inactive</button>
-              </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <input type="search" id="user-search-input" class="form-input" style="width: 250px;" placeholder="Search name, mobile, ID, dept..." aria-label="Search users" />
+              <span class="badge" style="background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; padding: 0.4rem 0.75rem;">
+                🔒 Exclusive Super Admin Active
+              </span>
             </div>
           </div>
 
+          <div class="flex gap-2 flex-wrap" style="margin-bottom: 1.25rem;" id="users-filter-bar">
+            <button type="button" id="filter-all" class="btn btn-sm btn-primary">All Users</button>
+            <button type="button" id="filter-super-admins" class="btn btn-sm btn-secondary" style="color: #6b21a8;">Super Admin</button>
+            <button type="button" id="filter-pending-students" class="btn btn-sm btn-secondary" style="color: #1d4ed8;">⏳ Pending Students</button>
+            <button type="button" id="filter-pending-teachers" class="btn btn-sm btn-secondary" style="color: #b45309;">⏳ Pending Teachers</button>
+            <button type="button" id="filter-students" class="btn btn-sm btn-secondary">Students</button>
+            <button type="button" id="filter-teachers" class="btn btn-sm btn-secondary">Teachers</button>
+            <button type="button" id="filter-rejected" class="btn btn-sm btn-secondary" style="color: #991b1b;">Rejected</button>
+            <button type="button" id="filter-active" class="btn btn-sm btn-secondary" style="color: #15803d;">Active</button>
+            <button type="button" id="filter-inactive" class="btn btn-sm btn-secondary" style="color: #b91c1c;">Inactive</button>
+          </div>
 
-          <div id="users-error-area" class="alert alert-danger hidden"></div>
+          <div id="users-error-area" class="alert alert-danger hidden" role="alert"></div>
 
           <div class="card">
-            <div class="card-header flex items-center justify-between flex-wrap gap-3">
-              <div class="flex items-center gap-2">
-                <h3 class="card-title">Registered Accounts</h3>
-                <span class="badge badge-info" id="users-count-badge">0 Users</span>
-              </div>
-              <div class="flex items-center gap-2" style="min-width: 280px;">
-                <input
-                  type="text"
-                  id="users-search-input"
-                  class="form-input"
-                  style="padding: 0.35rem 0.75rem; font-size: 0.875rem;"
-                  placeholder="🔍 Search ID, Name, Email, Dept..."
-                />
-              </div>
+            <div class="card-header">
+              <h3 class="card-title">Registered Accounts</h3>
+              <span class="badge badge-info" id="users-count-badge">0 Users</span>
             </div>
-            <div class="card-body" id="users-table-container" style="padding: 0;">
+            <div class="card-body table-wrapper" id="users-table-container" style="padding: 0;">
               <div class="loading-container">
                 <div class="spinner-primary"></div>
-                <p>Loading users from MariaDB...</p>
+                <p>Loading university accounts from MariaDB...</p>
               </div>
             </div>
           </div>
@@ -71,24 +62,59 @@
       </div>
     </div>
 
-    <!-- Professional User Profile Modal -->
-    <div class="modal-overlay" id="user-profile-modal">
-      <div class="modal-container" style="max-width: 580px;">
-        <div class="modal-header">
-          <h3 class="modal-title">University Member Profile</h3>
-          <button class="modal-close" onclick="window.common.closeModal('user-profile-modal')">&times;</button>
-        </div>
-        <div class="modal-body" id="user-profile-modal-body">
-          <div class="loading-container">
-            <div class="spinner-primary"></div>
-            <p>Loading profile...</p>
+    <!-- User Profile & Dossier Modal -->
+    <dialog id="user-detail-dialog" class="lms-dialog" closedby="closerequest" aria-labelledby="user-detail-title">
+      <div class="modal-header">
+        <h1 class="modal-title" id="user-detail-title" style="margin: 0;">Account Dossier</h1>
+        <button type="button" class="modal-close" onclick="document.getElementById('user-detail-dialog').close()" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="user-detail-body"></div>
+      <div class="modal-footer" id="user-detail-footer"></div>
+    </dialog>
+
+    <!-- Reject Reason Dialog -->
+    <dialog id="dir-reject-dialog" class="lms-dialog" closedby="closerequest" aria-labelledby="dir-reject-title">
+      <div class="modal-header">
+        <h1 class="modal-title" id="dir-reject-title" style="margin: 0;">Reject Registration</h1>
+        <button type="button" class="modal-close" onclick="document.getElementById('dir-reject-dialog').close()" aria-label="Close">&times;</button>
+      </div>
+      <form id="dir-reject-form">
+        <div class="modal-body">
+          <p id="dir-reject-subtitle" class="text-muted" style="font-size: 0.875rem; margin-bottom: 1rem;"></p>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="dir-reject-reason">Rejection Reason (Optional)</label>
+            <textarea id="dir-reject-reason" class="form-textarea" rows="3" placeholder="Explain reason for rejection..."></textarea>
           </div>
         </div>
-        <div class="modal-footer" id="user-profile-modal-footer">
-          <button type="button" class="btn btn-secondary" onclick="window.common.closeModal('user-profile-modal')">Close</button>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="document.getElementById('dir-reject-dialog').close()" autofocus>Cancel</button>
+          <button type="submit" class="btn btn-danger" id="dir-reject-confirm">Reject Account</button>
         </div>
+      </form>
+    </dialog>
+
+    <!-- Update Mobile Number Dialog -->
+    <dialog id="dir-mobile-dialog" class="lms-dialog" closedby="closerequest" aria-labelledby="dir-mobile-title">
+      <div class="modal-header">
+        <h1 class="modal-title" id="dir-mobile-title" style="margin: 0;">Update User Mobile / ID</h1>
+        <button type="button" class="modal-close" onclick="document.getElementById('dir-mobile-dialog').close()" aria-label="Close">&times;</button>
       </div>
-    </div>
+      <form id="dir-mobile-form">
+        <div class="modal-body">
+          <p id="dir-mobile-subtitle" class="text-muted" style="font-size: 0.875rem; margin-bottom: 1rem;"></p>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label required" for="dir-mobile-input">New 10-Digit Mobile Number</label>
+            <input type="tel" id="dir-mobile-input" class="form-input tabular-nums" inputmode="numeric" maxlength="10" pattern="\d{10}" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="document.getElementById('dir-mobile-dialog').close()">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="dir-mobile-confirm">Save Mobile Number</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast-container"></div>
 
     <script src="/js/config.js"></script>
     <script src="/js/api.js"></script>

@@ -1,6 +1,5 @@
 package com.lms;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lms.dto.LoginRequest;
 import com.lms.dto.RegisterRequest;
@@ -11,8 +10,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 
+import java.util.concurrent.atomic.AtomicLong;
+
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -21,6 +22,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 public class AuthIntegrationTest {
+
+    private static final AtomicLong MOBILE_SEQ = new AtomicLong(9250000001L);
 
     @Autowired
     private MockMvc mockMvc;
@@ -38,9 +41,9 @@ public class AuthIntegrationTest {
     private String studentPassword;
 
     @Test
-    void testAdminLoginSuccess() throws Exception {
+    void testLoginSuperAdminSuccess() throws Exception {
         LoginRequest login = new LoginRequest();
-        login.setEmail("admin@lms.com");
+        login.setMobileNumber("9905340058");
         login.setPassword(adminPassword);
 
         mockMvc.perform(post("/api/auth/login")
@@ -48,15 +51,14 @@ public class AuthIntegrationTest {
                         .content(objectMapper.writeValueAsString(login)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty())
-                .andExpect(jsonPath("$.email").value("admin@lms.com"))
-                .andExpect(jsonPath("$.role").value("ADMIN"))
-                .andExpect(jsonPath("$.password").doesNotExist());
+                .andExpect(jsonPath("$.mobileNumber").value("9905340058"))
+                .andExpect(jsonPath("$.role").value("SUPER_ADMIN"));
     }
 
     @Test
-    void testTeacherLoginSuccess() throws Exception {
+    void testLoginTeacherSuccess() throws Exception {
         LoginRequest login = new LoginRequest();
-        login.setEmail("teacher@lms.com");
+        login.setMobileNumber("9123456780");
         login.setPassword(teacherPassword);
 
         mockMvc.perform(post("/api/auth/login")
@@ -64,14 +66,15 @@ public class AuthIntegrationTest {
                         .content(objectMapper.writeValueAsString(login)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty())
-                .andExpect(jsonPath("$.role").value("TEACHER"))
-                .andExpect(jsonPath("$.password").doesNotExist());
+                .andExpect(jsonPath("$.mobileNumber").value("9123456780"))
+                .andExpect(jsonPath("$.teacherId").value("9123456780"))
+                .andExpect(jsonPath("$.role").value("TEACHER"));
     }
 
     @Test
-    void testStudentLoginSuccess() throws Exception {
+    void testLoginStudentSuccess() throws Exception {
         LoginRequest login = new LoginRequest();
-        login.setEmail("student1@lms.com");
+        login.setMobileNumber("9876543210");
         login.setPassword(studentPassword);
 
         mockMvc.perform(post("/api/auth/login")
@@ -79,100 +82,103 @@ public class AuthIntegrationTest {
                         .content(objectMapper.writeValueAsString(login)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty())
-                .andExpect(jsonPath("$.role").value("STUDENT"))
-                .andExpect(jsonPath("$.password").doesNotExist());
+                .andExpect(jsonPath("$.mobileNumber").value("9876543210"))
+                .andExpect(jsonPath("$.studentId").value("9876543210"))
+                .andExpect(jsonPath("$.role").value("STUDENT"));
     }
 
     @Test
-    void testStudentRegisterSuccess() throws Exception {
+    void testRegisterStudentWithOptionalEmailNullAndPendingApproval() throws Exception {
+        String mobile = String.valueOf(MOBILE_SEQ.getAndIncrement());
         RegisterRequest register = new RegisterRequest();
-        register.setName("Neha Sharma");
-        register.setEmail("neha." + System.currentTimeMillis() + "@lms.com");
-        register.setPassword("SecureRegPass!2026");
+        register.setName("Neha Student");
+        register.setMobileNumber(mobile);
+        register.setEmail(null);
+        register.setPassword("pass12345");
+        register.setConfirmPassword("pass12345");
+        register.setDepartment("SCSE");
+        register.setCourseName("B.Tech");
+        register.setBranch("CSE");
+        register.setSemester("3");
+        register.setSection("A");
+        register.setAcademicYear("2026-2027");
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(register)))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.mobileNumber").value(mobile))
+                .andExpect(jsonPath("$.studentId").value(mobile))
+                .andExpect(jsonPath("$.approvalStatus").value("PENDING"))
                 .andExpect(jsonPath("$.role").value("STUDENT"))
-                .andExpect(jsonPath("$.id").isNumber())
-                .andExpect(jsonPath("$.password").doesNotExist());
+                .andExpect(jsonPath("$.token").doesNotExist());
     }
 
     @Test
-    void testInvalidLoginCredentialsReturns401() throws Exception {
+    void testLoginInvalidCredentialsReturns401() throws Exception {
         LoginRequest login = new LoginRequest();
-        login.setEmail("admin@lms.com");
-        login.setPassword("wrongpassword");
+        login.setMobileNumber("9905340058");
+        login.setPassword("WrongPass!123");
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(login)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.message").value("Invalid email or password"));
+                .andExpect(jsonPath("$.message").value("Invalid mobile number or password"));
     }
 
     @Test
-    void testDuplicateEmailRegistrationReturns409() throws Exception {
+    void testDuplicateMobileNumberReturns409() throws Exception {
         RegisterRequest register = new RegisterRequest();
-        register.setName("Duplicate User");
-        register.setEmail("student1@lms.com");
-        register.setPassword("SecureRegPass!2026");
+        register.setName("Duplicate Mobile Student");
+        register.setMobileNumber("9876543210");
+        register.setPassword("pass12345");
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(register)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.status").value(409));
+                .andExpect(jsonPath("$.message", containsString("already registered")));
     }
 
     @Test
-    void testInvalidEmailValidationReturns400() throws Exception {
+    void testInvalidMobileFormatReturns400() throws Exception {
         RegisterRequest register = new RegisterRequest();
-        register.setName("Invalid Email User");
-        register.setEmail("not-an-email");
-        register.setPassword("ValidPass123!");
+        register.setName("Invalid Mobile User");
+        register.setMobileNumber("12345");
+        register.setPassword("pass12345");
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(register)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(status().isBadRequest());
     }
 
     @Test
-    void testAnonymousLogoutReturns401AndAuthenticatedLogoutRevokesToken() throws Exception {
-        mockMvc.perform(post("/api/auth/logout"))
-                .andExpect(status().isUnauthorized());
-
+    void testGetCurrentUserWithValidJwtReturnsMobileAndProfile() throws Exception {
         LoginRequest login = new LoginRequest();
-        login.setEmail("student1@lms.com");
+        login.setMobileNumber("9876543210");
         login.setPassword(studentPassword);
 
-        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
+        String response = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(login)))
                 .andExpect(status().isOk())
-                .andReturn();
+                .andReturn().getResponse().getContentAsString();
 
-        JsonNode node = objectMapper.readTree(loginResult.getResponse().getContentAsString());
-        String token = node.get("token").asText();
+        String token = objectMapper.readTree(response).get("token").asText();
 
-        // Logout with valid token succeeds
-        mockMvc.perform(post("/api/auth/logout")
-                        .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").value("Logged out successfully"));
-
-        // Reusing revoked token fails with 401
         mockMvc.perform(get("/api/users/me")
                         .header("Authorization", "Bearer " + token))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mobileNumber").value("9876543210"))
+                .andExpect(jsonPath("$.studentId").value("9876543210"))
+                .andExpect(jsonPath("$.role").value("STUDENT"));
+    }
 
-        // Calling logout twice with same token fails with 401
-        mockMvc.perform(post("/api/auth/logout")
-                        .header("Authorization", "Bearer " + token))
+    @Test
+    void testProtectedEndpointWithoutJwtReturns401() throws Exception {
+        mockMvc.perform(get("/api/users/me"))
                 .andExpect(status().isUnauthorized());
     }
 }

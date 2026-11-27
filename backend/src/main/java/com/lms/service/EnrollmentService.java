@@ -40,8 +40,8 @@ public class EnrollmentService {
 
     @Transactional
     public EnrollmentResponse enroll(Long courseId, String studentEmail) {
-        User student = userRepository.findByEmail(studentEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found with email: " + studentEmail));
+        User student = userRepository.findByLoginIdentifier(studentEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentEmail));
 
         if (student.getRole() != Role.STUDENT) {
             throw new ForbiddenException("Only students can enroll in courses");
@@ -66,8 +66,8 @@ public class EnrollmentService {
     }
 
     public List<CourseResponse> getEnrolledCourses(String studentEmail) {
-        User student = userRepository.findByEmail(studentEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found with email: " + studentEmail));
+        User student = userRepository.findByLoginIdentifier(studentEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentEmail));
 
         return enrollmentRepository.findByStudent(student).stream()
                 .map(e -> courseService.mapToResponse(e.getCourse()))
@@ -75,8 +75,8 @@ public class EnrollmentService {
     }
 
     public List<EnrollmentResponse> getStudentEnrollments(String studentEmail) {
-        User student = userRepository.findByEmail(studentEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found with email: " + studentEmail));
+        User student = userRepository.findByLoginIdentifier(studentEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentEmail));
 
         return enrollmentRepository.findByStudent(student).stream()
                 .map(this::mapToResponse)
@@ -88,10 +88,10 @@ public class EnrollmentService {
     }
 
     public void checkStudentEnrollmentOrTeacherAdmin(Long courseId, String userEmail) {
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
-        if (user.getRole() == Role.ADMIN) {
+        if (user.isAdminOrSuperAdmin()) {
             return;
         }
 
@@ -110,9 +110,9 @@ public class EnrollmentService {
     }
 
     public User requireCourseTeacherOrAdmin(Course course, String userEmail) {
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
-        if (user.getRole() == Role.ADMIN) {
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
+        if (user.isAdminOrSuperAdmin()) {
             return user;
         }
         if (user.getRole() == Role.TEACHER

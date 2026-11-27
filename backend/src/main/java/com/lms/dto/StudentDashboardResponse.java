@@ -6,6 +6,8 @@ import java.util.List;
 
 public class StudentDashboardResponse {
 
+    private String mobileNumber;
+    private String studentId;
     private String professionalId;
     private long totalEnrolledCourses;
     private long activeCourses;
@@ -155,6 +157,12 @@ public class StudentDashboardResponse {
         public LocalDateTime getCreatedAt() { return createdAt; }
         public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     }
+
+    public String getMobileNumber() { return mobileNumber; }
+    public void setMobileNumber(String mobileNumber) { this.mobileNumber = mobileNumber; }
+
+    public String getStudentId() { return studentId; }
+    public void setStudentId(String studentId) { this.studentId = studentId; }
 
     public String getProfessionalId() { return professionalId; }
     public void setProfessionalId(String professionalId) { this.professionalId = professionalId; }

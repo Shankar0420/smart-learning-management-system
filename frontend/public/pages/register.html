@@ -11,55 +11,75 @@
   </head>
   <body class="auth-page">
     <div class="auth-container">
-      <!-- Left Academic Brand Panel -->
+      <!-- Brand Panel -->
       <div class="auth-brand-panel">
         <div class="auth-brand-header">
-          <div class="university-badge">Galgotias University</div>
+          <div class="university-badge">Galgotias University · Student Enrollment</div>
           <h1 class="auth-brand-title">Create Your Student Account</h1>
           <p class="auth-brand-desc">
-            Register to enroll in university courses, participate in curriculum modules, take graded quizzes, and submit assignments.
+            Register with your 10-digit mobile number and academic details. Upon Super Administrator verification, your mobile number activates as your official Student ID.
           </p>
+          <span class="role-badge role-badge-student">👨‍🎓 Student Registration</span>
         </div>
 
         <div class="auth-brand-highlights">
           <div class="brand-feature-item">
-            <div class="brand-feature-icon">🎓</div>
+            <div class="brand-feature-icon">📱</div>
             <div class="brand-feature-text">
-              <h4>Enroll in Courses</h4>
-              <p>Explore engineering and computer science courses offered by your faculty.</p>
+              <h4>Mobile Number = Student ID</h4>
+              <p>Sign in with your unique 10-digit mobile number; university email is completely optional.</p>
             </div>
           </div>
           <div class="brand-feature-item">
-            <div class="brand-feature-icon">📈</div>
+            <div class="brand-feature-icon">⏳</div>
             <div class="brand-feature-text">
-              <h4>Track Real Progress</h4>
-              <p>Lesson completion percentages are computed directly from the MariaDB database.</p>
+              <h4>Super Admin Verification</h4>
+              <p>Accounts enter a PENDING_APPROVAL queue until approved by the Super Administrator.</p>
+            </div>
+          </div>
+          <div class="brand-feature-item">
+            <div class="brand-feature-icon">🎓</div>
+            <div class="brand-feature-text">
+              <h4>Full Academic Suite</h4>
+              <p>Enroll in courses, attempt timed quizzes, track attendance, and earn completion certificates.</p>
             </div>
           </div>
         </div>
 
         <div class="auth-brand-footer">
-          Galgotias University · Galgotias LMS connected to Spring Boot Backend
+          &copy; 2026 Galgotias University · Student Academic Services
         </div>
       </div>
 
-      <!-- Right Form Panel -->
-      <div class="auth-form-panel">
-        <div class="auth-card">
-          <div class="auth-card-header">
-            <div class="flex items-center justify-between">
-              <a href="/pages/login.html" class="text-muted" style="font-size: 0.8125rem;">← Back to Sign In</a>
-              <button class="backend-status-pill" onclick="window.common.openApiConfigModal()" style="cursor: pointer;">
+      <!-- Registration Form Panel -->
+      <div class="auth-form-panel" style="width: 600px;">
+        <div class="auth-card" style="max-width: 500px;">
+          <div class="auth-card-header" style="margin-bottom: 1.5rem;">
+            <div class="flex items-center justify-between" style="margin-bottom: 1rem;">
+              <a href="/pages/login.html?role=STUDENT" class="text-muted" style="font-size: 0.8125rem;">&larr; Back to Student Sign In</a>
+              <button type="button" class="backend-status-pill" style="margin-bottom: 0; cursor: pointer;" onclick="window.common.openApiConfigModal()">
                 <span class="status-dot connected"></span>
                 <span id="reg-api-label">API: 8080</span>
               </button>
             </div>
             <h2 class="auth-card-title">Student Registration</h2>
-            <p class="auth-card-subtitle">Fill in your details to create an LMS student profile</p>
+            <p class="auth-card-subtitle">Submit your academic profile for Super Administrator approval</p>
+          </div>
+
+          <div id="register-success-alert" class="alert alert-success hidden" role="status" aria-live="polite" style="flex-direction: column;">
+            <div class="flex items-center gap-2 font-bold">
+              <span>⏳</span>
+              <span>Registration Submitted (PENDING_APPROVAL)</span>
+            </div>
+            <span id="register-success-text" style="font-size: 0.85rem;"></span>
+            <a href="/pages/login.html?role=STUDENT" class="btn btn-primary btn-sm w-full justify-center" style="margin-top: 0.5rem;">
+              Go to Student Sign In &rarr;
+            </a>
           </div>
 
           <div id="register-error-alert" class="alert alert-danger hidden" role="alert">
-            <span id="register-error-text"></span>
+            <span>&#9888;&#65039;</span>
+            <span id="register-error-text">Unable to submit registration.</span>
           </div>
 
           <form id="register-form" novalidate>
@@ -70,158 +90,352 @@
                 id="name"
                 name="name"
                 class="form-input"
-                placeholder="e.g. Shankar Choudhary"
+                autocomplete="name"
+                placeholder="e.g., Aarav Sharma"
+                data-error="name-error"
                 required
               />
-              <span class="form-error hidden" id="name-error"></span>
+              <span class="form-error hidden" id="name-error">Full name is required.</span>
             </div>
 
-            <div class="form-group">
-              <label class="form-label required" for="email">University Email</label>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                class="form-input"
-                placeholder="student@galgotiasuniversity.edu.in"
-                required
-              />
-              <span class="form-error hidden" id="email-error"></span>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+              <div class="form-group">
+                <label class="form-label required" for="mobileNumber">Mobile Number</label>
+                <span class="form-hint" id="mobile-hint">10 digits (used as Student ID)</span>
+                <input
+                  type="tel"
+                  id="mobileNumber"
+                  name="mobileNumber"
+                  class="form-input tabular-nums"
+                  inputmode="numeric"
+                  maxlength="10"
+                  pattern="\d{10}"
+                  autocomplete="tel-national"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  placeholder="10-digit mobile"
+                  aria-describedby="mobile-hint"
+                  data-error="mobile-error"
+                  required
+                />
+                <span class="form-error hidden" id="mobile-error">Valid 10-digit mobile is required.</span>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="email">Email Address (Optional)</label>
+                <span class="form-hint" id="email-hint">Optional recovery / notification email</span>
+                <input
+                  type="email"
+                  id="email"
+                  name="email"
+                  class="form-input"
+                  autocomplete="email"
+                  spellcheck="false"
+                  placeholder="student@example.com"
+                  aria-describedby="email-hint"
+                  data-error="email-error"
+                />
+                <span class="form-error hidden" id="email-error">Please enter a valid email address.</span>
+              </div>
             </div>
 
-            <div class="form-group">
-              <label class="form-label required" for="password">Password</label>
-              <input
-                type="password"
-                id="password"
-                name="password"
-                class="form-input"
-                placeholder="At least 6 characters"
-                required
-              />
-              <span class="form-error hidden" id="password-error"></span>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+              <div class="form-group">
+                <label class="form-label" for="enrollmentNumber">Enrollment Number</label>
+                <input
+                  type="text"
+                  id="enrollmentNumber"
+                  name="enrollmentNumber"
+                  class="form-input"
+                  placeholder="e.g., 24SCSE101045"
+                />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="university">University</label>
+                <input
+                  type="text"
+                  id="university"
+                  name="university"
+                  class="form-input"
+                  value="Galgotias University"
+                  placeholder="Galgotias University"
+                />
+              </div>
             </div>
 
-            <div class="form-group">
-              <label class="form-label required" for="confirmPassword">Confirm Password</label>
-              <input
-                type="password"
-                id="confirmPassword"
-                name="confirmPassword"
-                class="form-input"
-                placeholder="Re-enter your password"
-                required
-              />
-              <span class="form-error hidden" id="confirm-password-error"></span>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+              <div class="form-group">
+                <label class="form-label" for="department">Department / School</label>
+                <input
+                  type="text"
+                  id="department"
+                  name="department"
+                  class="form-input"
+                  placeholder="e.g., SCSE"
+                />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="courseName">Course / Program</label>
+                <input
+                  type="text"
+                  id="courseName"
+                  name="courseName"
+                  class="form-input"
+                  placeholder="e.g., B.Tech / MCA"
+                />
+              </div>
             </div>
 
-            <button type="submit" id="register-submit-btn" class="btn btn-primary w-full justify-center btn-lg" style="margin-top: 0.5rem;">
-              <span id="register-btn-spinner" class="spinner hidden"></span>
-              <span id="register-btn-text">Create Account</span>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+              <div class="form-group">
+                <label class="form-label" for="branch">Branch / Specialization</label>
+                <input
+                  type="text"
+                  id="branch"
+                  name="branch"
+                  class="form-input"
+                  placeholder="e.g., Computer Science & Engg"
+                />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="academicYear">Academic Year</label>
+                <input
+                  type="text"
+                  id="academicYear"
+                  name="academicYear"
+                  class="form-input"
+                  placeholder="e.g., 2026-2027"
+                />
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+              <div class="form-group">
+                <label class="form-label" for="semester">Semester</label>
+                <input
+                  type="text"
+                  id="semester"
+                  name="semester"
+                  class="form-input"
+                  placeholder="e.g., 3rd"
+                />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="section">Section</label>
+                <input
+                  type="text"
+                  id="section"
+                  name="section"
+                  class="form-input"
+                  placeholder="e.g., A"
+                />
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+              <div class="form-group">
+                <label class="form-label required" for="password">Password</label>
+                <div class="password-input-wrap">
+                  <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    class="form-input"
+                    autocomplete="new-password"
+                    minlength="8"
+                    placeholder="Min 8 characters"
+                    data-error="password-error"
+                    required
+                  />
+                  <button
+                    type="button"
+                    class="password-toggle-btn"
+                    data-toggle-password="password"
+                    aria-pressed="false"
+                    aria-label="Show password"
+                  >
+                    Show
+                  </button>
+                </div>
+                <span class="form-error hidden" id="password-error">Password must be at least 8 characters.</span>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label required" for="confirmPassword">Confirm Password</label>
+                <div class="password-input-wrap">
+                  <input
+                    type="password"
+                    id="confirmPassword"
+                    name="confirmPassword"
+                    class="form-input"
+                    autocomplete="new-password"
+                    minlength="8"
+                    placeholder="Confirm password"
+                    data-error="confirm-password-error"
+                    required
+                  />
+                  <button
+                    type="button"
+                    class="password-toggle-btn"
+                    data-toggle-password="confirmPassword"
+                    aria-pressed="false"
+                    aria-label="Show password"
+                  >
+                    Show
+                  </button>
+                </div>
+                <span class="form-error hidden" id="confirm-password-error">Passwords must match.</span>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-full btn-lg" id="register-submit-btn">
+              Submit Student Registration
             </button>
           </form>
 
           <div class="auth-footer-links">
-            <p>Already have an account? <a href="/pages/login.html">Sign In</a></p>
-            <p style="margin-top: 0.5rem;">
-              <a href="/pages/register-teacher.html" style="font-weight: 500; color: #166534;">Register as Teacher</a>
-            </p>
+            <p>Already registered &amp; approved? <a href="/pages/login.html?role=STUDENT">Sign In</a></p>
+            <p style="margin-top: 0.45rem;">Registering as faculty? <a href="/pages/register-teacher.html">Teacher Registration &rarr;</a></p>
           </div>
-
         </div>
       </div>
     </div>
 
-    <!-- Scripts -->
+    <div id="toast-container"></div>
+
     <script src="/js/config.js"></script>
     <script src="/js/api.js"></script>
     <script src="/js/auth.js"></script>
     <script src="/js/common.js"></script>
     <script>
       document.addEventListener("DOMContentLoaded", () => {
-        const baseUrl = window.APP_CONFIG.getApiBaseUrl();
-        document.getElementById("reg-api-label").innerText = `API: ${baseUrl.replace(/^https?:\/\//, '')}`;
+        if (window.auth.isAuthenticated()) {
+          const user = window.auth.getCurrentUser();
+          window.location.href = window.auth.getRoleDashboard(user ? user.role : null);
+          return;
+        }
 
         const form = document.getElementById("register-form");
+        window.common.initAccessibleForm(form);
+        window.common.bindPasswordToggles(form);
+
+        const baseUrl = window.APP_CONFIG.getApiBaseUrl();
+        document.getElementById("reg-api-label").innerText = `API: ${baseUrl.replace(/^https?:\/\//, "")}`;
+
         const nameInput = document.getElementById("name");
+        const mobileInput = document.getElementById("mobileNumber");
         const emailInput = document.getElementById("email");
         const passwordInput = document.getElementById("password");
-        const confirmPasswordInput = document.getElementById("confirmPassword");
+        const confirmInput = document.getElementById("confirmPassword");
         const submitBtn = document.getElementById("register-submit-btn");
-        const btnText = document.getElementById("register-btn-text");
-        const btnSpinner = document.getElementById("register-btn-spinner");
+
         const errorAlert = document.getElementById("register-error-alert");
         const errorText = document.getElementById("register-error-text");
+        const successAlert = document.getElementById("register-success-alert");
+        const successText = document.getElementById("register-success-text");
+
+        mobileInput.addEventListener("input", () => {
+          mobileInput.value = mobileInput.value.replace(/\D/g, "").slice(0, 10);
+          document.getElementById("mobile-error").classList.add("hidden");
+        });
 
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
           errorAlert.classList.add("hidden");
-          document.getElementById("name-error").classList.add("hidden");
-          document.getElementById("email-error").classList.add("hidden");
-          document.getElementById("password-error").classList.add("hidden");
-          document.getElementById("confirm-password-error").classList.add("hidden");
+          ["name-error", "mobile-error", "email-error", "password-error", "confirm-password-error"].forEach(id => {
+            document.getElementById(id).classList.add("hidden");
+          });
 
           const name = nameInput.value.trim();
+          const mobileNumber = mobileInput.value.trim();
           const email = emailInput.value.trim();
+          const enrollmentNumber = document.getElementById("enrollmentNumber").value.trim();
+          const university = document.getElementById("university").value.trim();
+          const department = document.getElementById("department").value.trim();
+          const courseName = document.getElementById("courseName").value.trim();
+          const branch = document.getElementById("branch").value.trim();
+          const academicYear = document.getElementById("academicYear").value.trim();
+          const semester = document.getElementById("semester").value.trim();
+          const section = document.getElementById("section").value.trim();
           const password = passwordInput.value;
-          const confirmPassword = confirmPasswordInput.value;
+          const confirmPassword = confirmInput.value;
 
-          let isValid = true;
-          if (!name) {
-            document.getElementById("name-error").innerText = "Full name is required.";
+          let firstInvalid = null;
+
+          if (name.length < 2) {
             document.getElementById("name-error").classList.remove("hidden");
-            isValid = false;
+            nameInput.setAttribute("aria-invalid", "true");
+            firstInvalid = firstInvalid || nameInput;
           }
 
-          if (!email) {
-            document.getElementById("email-error").innerText = "Email is required.";
-            document.getElementById("email-error").classList.remove("hidden");
-            isValid = false;
-          } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            document.getElementById("email-error").innerText = "Please enter a valid email address.";
-            document.getElementById("email-error").classList.remove("hidden");
-            isValid = false;
+          if (!/^\d{10}$/.test(mobileNumber)) {
+            document.getElementById("mobile-error").classList.remove("hidden");
+            mobileInput.setAttribute("aria-invalid", "true");
+            firstInvalid = firstInvalid || mobileInput;
           }
 
-          if (!password) {
-            document.getElementById("password-error").innerText = "Password is required.";
+          if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            document.getElementById("email-error").classList.remove("hidden");
+            emailInput.setAttribute("aria-invalid", "true");
+            firstInvalid = firstInvalid || emailInput;
+          }
+
+          if (!password || password.length < 8) {
             document.getElementById("password-error").classList.remove("hidden");
-            isValid = false;
-          } else if (password.length < 6) {
-            document.getElementById("password-error").innerText = "Password must be at least 6 characters.";
-            document.getElementById("password-error").classList.remove("hidden");
-            isValid = false;
+            passwordInput.setAttribute("aria-invalid", "true");
+            firstInvalid = firstInvalid || passwordInput;
           }
 
           if (password !== confirmPassword) {
-            document.getElementById("confirm-password-error").innerText = "Passwords do not match.";
             document.getElementById("confirm-password-error").classList.remove("hidden");
-            isValid = false;
+            confirmInput.setAttribute("aria-invalid", "true");
+            firstInvalid = firstInvalid || confirmInput;
           }
 
-          if (!isValid) return;
+          if (firstInvalid) {
+            firstInvalid.focus();
+            return;
+          }
 
           submitBtn.disabled = true;
-          btnSpinner.classList.remove("hidden");
-          btnText.innerText = "Registering...";
+          submitBtn.innerHTML = `<span class="spinner"></span> Submitting registration...`;
 
           try {
-            await window.api.post("/api/auth/register", {
+            const response = await window.api.post("/api/auth/register", {
               name,
-              email,
-              password
+              mobileNumber,
+              email: email || null,
+              password,
+              confirmPassword,
+              enrollmentNumber: enrollmentNumber || null,
+              university: university || null,
+              department: department || null,
+              courseName: courseName || null,
+              branch: branch || null,
+              semester: semester || null,
+              section: section || null,
+              academicYear: academicYear || null
             });
 
-            window.common.showToast("Registration submitted! Your student account is pending administrator approval.", "success", 6000);
-            setTimeout(() => {
-              window.location.href = "/pages/login.html?pending=true";
-            }, 1500);
+            form.classList.add("hidden");
+            const studentId = response.studentId || response.mobileNumber || mobileNumber;
+            successText.innerHTML = `
+              Registration submitted for <strong>${window.common.escapeHTML(name)}</strong>.<br/>
+              <strong>Student ID / Login Mobile:</strong> <code class="tabular-nums">${window.common.escapeHTML(studentId)}</code><br/>
+              <strong>Status:</strong> <code>${window.common.escapeHTML(response.approvalStatus || "PENDING")}</code> — Your account is pending approval by the Super Administrator.
+            `;
+            successAlert.classList.remove("hidden");
+            window.common.showToast("Student registration submitted for approval!", "success");
           } catch (err) {
-            errorText.innerText = err.message || "Registration failed. Please check the provided information.";
+            errorText.innerText = err.message || "Failed to register student.";
             errorAlert.classList.remove("hidden");
             submitBtn.disabled = false;
-            btnSpinner.classList.add("hidden");
-            btnText.innerText = "Create Account";
+            submitBtn.innerText = "Submit Student Registration";
           }
         });
       });

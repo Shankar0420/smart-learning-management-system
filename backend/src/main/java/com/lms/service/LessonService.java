@@ -65,10 +65,10 @@ public class LessonService {
         Module module = moduleRepository.findById(moduleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Module not found with id: " + moduleId));
 
-        User user = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User user = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
-        if (user.getRole() != Role.ADMIN && !module.getCourse().getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !module.getCourse().getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Only the course teacher can add lessons to this module");
         }
 
@@ -87,10 +87,10 @@ public class LessonService {
         Lesson lesson = lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found with id: " + lessonId));
 
-        User user = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User user = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
-        if (user.getRole() != Role.ADMIN && !lesson.getModule().getCourse().getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !lesson.getModule().getCourse().getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Only the course teacher can edit this lesson");
         }
 
@@ -107,10 +107,10 @@ public class LessonService {
         Lesson lesson = lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found with id: " + lessonId));
 
-        User user = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User user = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
-        if (user.getRole() != Role.ADMIN && !lesson.getModule().getCourse().getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !lesson.getModule().getCourse().getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Only the course teacher can delete this lesson");
         }
 

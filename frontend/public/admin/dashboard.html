@@ -3,11 +3,64 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Administrator Dashboard - Galgotias LMS</title>
+    <title>Super Admin Control Center - Galgotias LMS</title>
     <link rel="stylesheet" href="/css/style.css" />
     <link rel="stylesheet" href="/css/components.css" />
     <link rel="stylesheet" href="/css/dashboard.css" />
     <link rel="stylesheet" href="/css/responsive.css" />
+    <style>
+      .cc-tab-bar {
+        display: flex;
+        gap: 0.5rem;
+        overflow-x: auto;
+        padding-bottom: 0.5rem;
+        margin-bottom: 1.5rem;
+        border-bottom: 1px solid var(--border-color);
+      }
+      .cc-tab-btn {
+        flex: none;
+        padding: 0.55rem 0.95rem;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-color);
+        background: var(--bg-card);
+        color: var(--text-secondary);
+        font-size: 0.825rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      .cc-tab-btn[aria-selected="true"] {
+        background: var(--primary);
+        color: #ffffff;
+        border-color: var(--primary);
+      }
+      .cc-metric-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+        gap: 0.85rem;
+        margin-bottom: 1.5rem;
+      }
+      .cc-mini-stat {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-sm);
+        padding: 0.85rem 1rem;
+      }
+      .cc-mini-label {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: var(--text-secondary);
+        font-weight: 600;
+      }
+      .cc-mini-value {
+        font-size: 1.35rem;
+        font-weight: 700;
+        color: var(--dark);
+        margin-top: 0.25rem;
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
   </head>
   <body>
     <div class="dashboard-layout">
@@ -15,234 +68,297 @@
 
       <div class="dashboard-main">
         <div id="header-container">
-          <span id="page-title-text" class="hidden">Admin Dashboard</span>
+          <span id="page-title-text" class="hidden">Super Admin Control Center</span>
         </div>
 
         <main class="dashboard-content">
-          <div class="flex items-center justify-between flex-wrap gap-4" style="margin-bottom: 2rem;">
-            <div>
-              <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--dark);">University System Administration</h2>
-              <p class="text-muted" style="font-size: 0.875rem;">Global metrics, user accounts, audit logging, and university operations</p>
+          <!-- Hero Welcome -->
+          <div class="welcome-banner" style="background: linear-gradient(135deg, #1e1b4b, #312e81, #1e3a8a); color: #ffffff; margin-bottom: 1.5rem;">
+            <div class="welcome-banner-text">
+              <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                <h2 style="color: #ffffff; margin: 0;">Galgotias LMS 3.0 · Super Admin Control Center</h2>
+                <span class="badge" style="background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.28);">PROTECTED SUPER_ADMIN</span>
+              </div>
+              <p style="color: #e0e7ff; margin-top: 0.4rem;">
+                Unified 20-module command center for approvals, manual password recovery, academic oversight, security alerts, audit logs, and system health.
+              </p>
             </div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <button onclick="window.openAdminAnnouncementModal()" class="btn btn-secondary btn-sm">
-                📢 University Notice
+            <div class="flex gap-2 flex-wrap">
+              <button type="button" class="btn btn-sm" style="background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.28);" onclick="refreshAllControlCenter()">
+                ↻ Refresh All
               </button>
-              <button onclick="window.common.openGulBuddy()" class="btn btn-secondary btn-sm">
-                ✨ Ask GUL Buddy AI
-              </button>
-              <a href="/admin/users.html" class="btn btn-primary btn-sm">
-                👥 Manage Users
-              </a>
+              <a href="/admin/users.html" class="btn btn-primary btn-sm">👥 Full Directory</a>
             </div>
           </div>
 
-          <!-- University Announcements Feed -->
-          <div id="admin-announcements-container" style="margin-bottom: 1.5rem;"></div>
+          <div id="admin-error-area" class="alert alert-danger hidden" role="alert"></div>
 
-          <div id="admin-error-area" class="alert alert-danger hidden"></div>
-
-          <!-- Dynamic Statistics Grid from GET /api/admin/dashboard -->
-          <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
+          <!-- Primary Stats Row -->
+          <div class="stats-grid" style="margin-bottom: 1.25rem;">
             <div class="stat-card">
               <div class="stat-icon-wrap stat-icon-blue">👨‍🎓</div>
-              <div>
+              <div class="stat-content">
                 <div class="stat-label">Total Students</div>
                 <div class="stat-value tabular-nums" id="stat-admin-students">-</div>
               </div>
             </div>
-
             <div class="stat-card">
-              <div class="stat-icon-wrap stat-icon-purple">👨‍🏫</div>
-              <div>
-                <div class="stat-label">Faculty Teachers</div>
+              <div class="stat-icon-wrap stat-icon-green">👨‍🏫</div>
+              <div class="stat-content">
+                <div class="stat-label">Total Teachers</div>
                 <div class="stat-value tabular-nums" id="stat-admin-teachers">-</div>
               </div>
             </div>
-
-            <div class="stat-card" style="border-left: 4px solid var(--success);">
-              <div class="stat-icon-wrap" style="background-color: #dcfce7; color: #15803d;">✅</div>
-              <div>
+            <div class="stat-card">
+              <div class="stat-icon-wrap" style="background: #dcfce7; color: #15803d;">✅</div>
+              <div class="stat-content">
                 <div class="stat-label">Active Accounts</div>
                 <div class="stat-value tabular-nums" id="stat-admin-active" style="color: #15803d;">-</div>
               </div>
             </div>
-
-            <div class="stat-card" style="border-left: 4px solid #ef4444;">
-              <div class="stat-icon-wrap" style="background-color: #fee2e2; color: #b91c1c;">🚫</div>
-              <div>
+            <div class="stat-card">
+              <div class="stat-icon-wrap" style="background: #fee2e2; color: #b91c1c;">⛔</div>
+              <div class="stat-content">
                 <div class="stat-label">Inactive Accounts</div>
                 <div class="stat-value tabular-nums" id="stat-admin-inactive" style="color: #b91c1c;">-</div>
               </div>
             </div>
-
-            <div class="stat-card" style="border-left: 4px solid var(--warning);">
-              <div class="stat-icon-wrap" style="background-color: #fef3c7; color: #b45309;">⏳</div>
-              <div>
+            <div class="stat-card">
+              <div class="stat-icon-wrap stat-icon-yellow">⏳</div>
+              <div class="stat-content">
                 <div class="stat-label">Pending Teachers</div>
                 <div class="stat-value tabular-nums" id="stat-admin-pending-teachers" style="color: #b45309;">-</div>
               </div>
             </div>
-
-            <div class="stat-card" style="border-left: 4px solid #3b82f6;">
-              <div class="stat-icon-wrap" style="background-color: #dbeafe; color: #1d4ed8;">👨‍🎓</div>
-              <div>
+            <div class="stat-card">
+              <div class="stat-icon-wrap stat-icon-blue">📋</div>
+              <div class="stat-content">
                 <div class="stat-label">Pending Students</div>
                 <div class="stat-value tabular-nums" id="stat-admin-pending-students" style="color: #1d4ed8;">-</div>
               </div>
             </div>
-
             <div class="stat-card">
-              <div class="stat-icon-wrap stat-icon-green">📚</div>
-              <div>
+              <div class="stat-icon-wrap stat-icon-purple">📚</div>
+              <div class="stat-content">
                 <div class="stat-label">Total Courses</div>
                 <div class="stat-value tabular-nums" id="stat-admin-courses">-</div>
               </div>
             </div>
-
             <div class="stat-card">
-              <div class="stat-icon-wrap stat-icon-amber">📜</div>
-              <div>
-                <div class="stat-label">Total Enrollments</div>
+              <div class="stat-icon-wrap" style="background: #fef3c7; color: #d97706;">🔑</div>
+              <div class="stat-content">
+                <div class="stat-label">Recovery Queue</div>
+                <div class="stat-value tabular-nums" id="stat-admin-recoveries" style="color: #b45309;">-</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon-wrap" style="background: #fef2f2; color: #dc2626;">🚨</div>
+              <div class="stat-content">
+                <div class="stat-label">Security Alerts</div>
+                <div class="stat-value tabular-nums" id="stat-admin-alerts" style="color: #dc2626;">-</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon-wrap stat-icon-teal">🎓</div>
+              <div class="stat-content">
+                <div class="stat-label">Enrollments</div>
                 <div class="stat-value tabular-nums" id="stat-admin-enrollments">-</div>
               </div>
             </div>
           </div>
 
-          <!-- Pending Teacher Approval Workflow Section -->
-          <div class="card" style="margin-bottom: 2rem;">
-            <div class="card-header flex items-center justify-between flex-wrap gap-2">
-              <div class="flex items-center gap-2">
-                <h3 class="card-title">Pending Teacher Registrations</h3>
-                <span class="badge badge-warning" id="pending-teachers-count-badge">0 Pending</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <button class="btn btn-secondary btn-sm" onclick="loadPendingTeachers()" title="Refresh List">
-                  🔄 Refresh
-                </button>
-                <a href="/admin/users.html" class="btn btn-outline btn-sm">User Directory</a>
-              </div>
-            </div>
-            <div class="card-body" id="pending-teachers-table-container" style="padding: 0;">
-              <div class="loading-container">
-                <div class="spinner-primary"></div>
-                <p>Loading pending teacher applications...</p>
-              </div>
-            </div>
+          <!-- Hidden compatibility counters retained cleanly -->
+          <span id="stat-admin-rejected" class="hidden">0</span>
+          <span id="stat-admin-materials" class="hidden">0</span>
+          <span id="stat-admin-quizzes" class="hidden">0</span>
+          <span id="stat-admin-assignments" class="hidden">0</span>
+
+          <!-- Accessible Tab Navigation across Control Center Sections -->
+          <div class="cc-tab-bar" role="tablist" aria-label="Super Admin Control Center Modules">
+            <button type="button" class="cc-tab-btn" role="tab" id="tab-btn-approvals" aria-selected="true" data-cc-panel="panel-approvals">1. Approvals &amp; Registrations</button>
+            <button type="button" class="cc-tab-btn" role="tab" id="tab-btn-recovery" aria-selected="false" data-cc-panel="panel-recovery">2. Password Recovery</button>
+            <button type="button" class="cc-tab-btn" role="tab" id="tab-btn-academics" aria-selected="false" data-cc-panel="panel-academics">3. Academic Modules</button>
+            <button type="button" class="cc-tab-btn" role="tab" id="tab-btn-announcements" aria-selected="false" data-cc-panel="panel-announcements">4. Announcements &amp; Calendar</button>
+            <button type="button" class="cc-tab-btn" role="tab" id="tab-btn-security" aria-selected="false" data-cc-panel="panel-security">5. Alerts, Audit &amp; System Health</button>
           </div>
 
-          <!-- Pending Student Approval Workflow Section -->
-          <div class="card" style="margin-bottom: 2rem;">
-            <div class="card-header flex items-center justify-between flex-wrap gap-2">
-              <div class="flex items-center gap-2">
-                <h3 class="card-title">Pending Student Registrations</h3>
-                <span class="badge badge-warning" id="pending-students-count-badge" style="background: #dbeafe; color: #1d4ed8;">0 Pending</span>
+          <!-- PANEL 1: Approvals & Rejections -->
+          <section id="panel-approvals" role="tabpanel" aria-labelledby="tab-btn-approvals">
+            <!-- Pending Student Approvals -->
+            <div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid #2563eb;">
+              <div class="card-header">
+                <div class="flex items-center gap-2">
+                  <h3 class="card-title" style="color: #1e3a8a;">Pending Student Registrations</h3>
+                  <span class="badge badge-info" id="pending-students-count-badge">0 Pending</span>
+                </div>
+                <a href="/admin/users.html?filter=PENDING_STUDENTS" class="btn btn-outline btn-sm">Open Directory &rarr;</a>
               </div>
-              <div class="flex items-center gap-2">
-                <button class="btn btn-secondary btn-sm" onclick="loadPendingStudents()" title="Refresh List">
-                  🔄 Refresh
-                </button>
-                <a href="/admin/users.html" class="btn btn-outline btn-sm">User Directory</a>
-              </div>
-            </div>
-            <div class="card-body" id="pending-students-table-container" style="padding: 0;">
-              <div class="loading-container">
-                <div class="spinner-primary"></div>
-                <p>Loading pending student applications...</p>
+              <div class="card-body table-wrapper" id="pending-students-table-container" style="padding: 0;">
+                <div class="loading-container"><div class="spinner-primary"></div><p>Checking student approvals...</p></div>
               </div>
             </div>
-          </div>
 
-          <!-- Administrative Quick Management Panels -->
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+            <!-- Pending Teacher Approvals -->
+            <div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid #f59e0b;">
+              <div class="card-header">
+                <div class="flex items-center gap-2">
+                  <h3 class="card-title" style="color: #b45309;">Pending Teacher / Faculty Registrations</h3>
+                  <span class="badge badge-warning" id="pending-teachers-count-badge">0 Pending</span>
+                </div>
+                <a href="/admin/users.html?filter=PENDING_TEACHERS" class="btn btn-outline btn-sm">Open Directory &rarr;</a>
+              </div>
+              <div class="card-body table-wrapper" id="pending-teachers-table-container" style="padding: 0;">
+                <div class="loading-container"><div class="spinner-primary"></div><p>Checking teacher approvals...</p></div>
+              </div>
+            </div>
+
+            <!-- Rejected Registrations Log -->
+            <div class="card" style="margin-bottom: 1.5rem;">
+              <div class="card-header">
+                <h3 class="card-title">Rejected Registrations History</h3>
+                <span class="badge badge-danger" id="rejected-count-badge">0 Rejected</span>
+              </div>
+              <div class="card-body table-wrapper" id="rejected-registrations-container" style="padding: 0;">
+                <div class="loading-container"><div class="spinner-primary"></div><p>Loading rejection log...</p></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- PANEL 2: Password Recovery Queue -->
+          <section id="panel-recovery" role="tabpanel" aria-labelledby="tab-btn-recovery" hidden>
+            <div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid #7c3aed;">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Manual-Verified Password Recovery Requests</h3>
+                  <p class="text-muted" style="font-size: 0.8rem; margin: 0;">Approve after identity verification to issue a one-time recovery code (displayed once).</p>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="loadPasswordRecoveryQueue()">↻ Reload Queue</button>
+              </div>
+              <div class="card-body table-wrapper" id="password-recovery-container" style="padding: 0;">
+                <div class="loading-container"><div class="spinner-primary"></div><p>Loading password recovery requests...</p></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- PANEL 3: Academic Modules Supervision -->
+          <section id="panel-academics" role="tabpanel" aria-labelledby="tab-btn-academics" hidden>
+            <div class="cc-metric-grid" id="academic-modules-kpi-grid"></div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 1.5rem;">
+              <div class="card">
+                <div class="card-header">
+                  <h3 class="card-title">Recent Study Materials</h3>
+                  <a href="/admin/courses.html" class="btn btn-outline btn-sm">Courses &rarr;</a>
+                </div>
+                <div class="card-body table-wrapper" id="cc-materials-container" style="padding: 0;"></div>
+              </div>
+              <div class="card">
+                <div class="card-header"><h3 class="card-title">Recent Quizzes &amp; Assessments</h3></div>
+                <div class="card-body table-wrapper" id="cc-quizzes-container" style="padding: 0;"></div>
+              </div>
+              <div class="card">
+                <div class="card-header"><h3 class="card-title">Recent Assignments</h3></div>
+                <div class="card-body table-wrapper" id="cc-assignments-container" style="padding: 0;"></div>
+              </div>
+              <div class="card">
+                <div class="card-header"><h3 class="card-title">Recent Attendance Sessions</h3></div>
+                <div class="card-body table-wrapper" id="cc-attendance-container" style="padding: 0;"></div>
+              </div>
+              <div class="card">
+                <div class="card-header"><h3 class="card-title">Recent Grades &amp; Evaluations</h3></div>
+                <div class="card-body table-wrapper" id="cc-grades-container" style="padding: 0;"></div>
+              </div>
+              <div class="card">
+                <div class="card-header"><h3 class="card-title">Recent Discussion Threads</h3></div>
+                <div class="card-body table-wrapper" id="cc-discussions-container" style="padding: 0;"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- PANEL 4: Announcements & Academic Calendar -->
+          <section id="panel-announcements" role="tabpanel" aria-labelledby="tab-btn-announcements" hidden>
+            <div class="card" style="margin-bottom: 1.5rem;">
+              <div class="card-header">
+                <h3 class="card-title">University Notices &amp; Official Announcements</h3>
+                <button type="button" class="btn btn-primary btn-sm" onclick="window.common.openModal('admin-announcement-modal')">+ Broadcast Notice</button>
+              </div>
+              <div class="card-body" id="admin-announcements-container">
+                <p class="text-muted">Loading official notices...</p>
+              </div>
+            </div>
 
             <div class="card">
               <div class="card-header">
-                <h3 class="card-title">User Account Control</h3>
-                <a href="/admin/users.html" class="btn btn-outline btn-sm">Manage Users</a>
+                <h3 class="card-title">Academic Calendar Events</h3>
               </div>
-              <div class="card-body">
-                <p class="text-muted" style="font-size: 0.875rem; line-height: 1.6; margin-bottom: 1.25rem;">
-                  Oversee all university user profiles, audit role assignments, and activate or deactivate accounts.
-                </p>
-                <a href="/admin/users.html" class="btn btn-primary btn-sm w-full justify-center">
-                  Open User Management →
-                </a>
+              <div class="card-body table-wrapper" id="cc-calendar-container" style="padding: 0;">
+                <p class="text-muted" style="padding: 1rem;">Loading academic calendar...</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- PANEL 5: Alerts, Audit Logs, Backup & Health -->
+          <section id="panel-security" role="tabpanel" aria-labelledby="tab-btn-security" hidden>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
+              <!-- System Health -->
+              <div class="card">
+                <div class="card-header">
+                  <h3 class="card-title">System Health Status</h3>
+                  <span class="badge badge-success" id="cc-health-badge">Checking...</span>
+                </div>
+                <div class="card-body" id="system-health-container">
+                  <p class="text-muted">Probing backend health...</p>
+                </div>
+              </div>
+
+              <!-- Backup Status -->
+              <div class="card">
+                <div class="card-header">
+                  <h3 class="card-title">Database Backup Verification</h3>
+                  <span class="badge badge-info" id="cc-backup-badge">Checking...</span>
+                </div>
+                <div class="card-body" id="system-backup-container">
+                  <p class="text-muted">Checking external backup directory...</p>
+                </div>
               </div>
             </div>
 
+            <!-- Security Alerts -->
+            <div class="card" style="margin-bottom: 1.5rem; border-left: 4px solid #dc2626;">
+              <div class="card-header">
+                <h3 class="card-title" style="color: #991b1b;">Security Alerts &amp; Failed Login Warnings</h3>
+              </div>
+              <div class="card-body table-wrapper" id="security-alerts-container" style="padding: 0;"></div>
+            </div>
+
+            <!-- Super Admin System Notifications -->
+            <div class="card" style="margin-bottom: 1.5rem;">
+              <div class="card-header">
+                <h3 class="card-title">Super Administrator System Notifications</h3>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="window.common.markAllNotificationsRead()">Mark All Read</button>
+              </div>
+              <div class="card-body table-wrapper" id="super-admin-notifications-container" style="padding: 0;"></div>
+            </div>
+
+            <!-- Audit Logs -->
             <div class="card">
               <div class="card-header">
-                <h3 class="card-title">Curriculum Supervision</h3>
-                <a href="/admin/courses.html" class="btn btn-outline btn-sm">Manage Courses</a>
+                <h3 class="card-title">Security &amp; Action Audit Logs</h3>
               </div>
-              <div class="card-body">
-                <p class="text-muted" style="font-size: 0.875rem; line-height: 1.6; margin-bottom: 1.25rem;">
-                  Review published course offerings across all academic departments, faculty leads, and syllabus status.
-                </p>
-                <a href="/admin/courses.html" class="btn btn-primary btn-sm w-full justify-center">
-                  Open Course Catalog →
-                </a>
+              <div class="card-body table-wrapper" id="admin-audit-logs-container" style="padding: 0;">
+                <div class="loading-container"><div class="spinner-primary"></div><p>Loading system audit logs...</p></div>
               </div>
             </div>
-          </div>
-
-          <!-- Administrative Audit Trail Section -->
-          <div class="card" style="margin-bottom: 2rem;">
-            <div class="card-header flex items-center justify-between flex-wrap gap-2">
-              <div>
-                <h3 class="card-title">Security & Administrative Audit Logs</h3>
-                <p class="text-muted" style="font-size: 0.8rem; margin: 0.2rem 0 0 0;">Real-time ledger of administrative approvals, activations, and academic actions</p>
-              </div>
-              <button class="btn btn-secondary btn-sm" onclick="loadAuditLogs()">
-                🔄 Refresh Logs
-              </button>
-            </div>
-            <div class="card-body" id="admin-audit-logs-container" style="padding: 0;">
-              <div class="loading-container">
-                <div class="spinner-primary"></div>
-                <p>Loading security audit logs from MariaDB...</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Live Database Status Details -->
-          <div class="card">
-            <div class="card-header">
-              <h3 class="card-title">Backend Architecture Summary</h3>
-              <span class="badge badge-success">MariaDB: lms_db</span>
-            </div>
-            <div class="card-body">
-              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; font-size: 0.875rem;">
-                <div>
-                  <strong class="text-muted" style="display: block; font-size: 0.75rem; text-transform: uppercase;">REST API Backend</strong>
-                  <span>Java 17+ · Spring Boot 3</span>
-                </div>
-                <div>
-                  <strong class="text-muted" style="display: block; font-size: 0.75rem; text-transform: uppercase;">Persistence Layer</strong>
-                  <span>Spring Data JPA · Hibernate ORM</span>
-                </div>
-                <div>
-                  <strong class="text-muted" style="display: block; font-size: 0.75rem; text-transform: uppercase;">Security Protocol</strong>
-                  <span>Spring Security JWT (Stateless Bearer)</span>
-                </div>
-                <div>
-                  <strong class="text-muted" style="display: block; font-size: 0.75rem; text-transform: uppercase;">Database Engine</strong>
-                  <span>MariaDB (<code class="tabular-nums">lms_db</code>)</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          </section>
         </main>
       </div>
     </div>
 
-    <!-- Modal: Publish University Notice -->
+    <!-- Admin Announcement Modal (Preserved) -->
     <div class="modal-overlay" id="admin-announcement-modal">
-      <div class="modal-container">
+      <div class="modal-container" style="max-width: 550px;">
         <div class="modal-header">
-          <h3 class="modal-title">Publish University-Wide Notice</h3>
-          <button class="modal-close" onclick="window.common.closeModal('admin-announcement-modal')">&times;</button>
+          <h3 class="modal-title">Broadcast University Announcement</h3>
+          <button type="button" class="modal-close" onclick="window.common.closeModal('admin-announcement-modal')">&times;</button>
         </div>
         <form id="admin-announcement-form">
           <div class="modal-body">
@@ -261,7 +377,7 @@
             <div class="form-group">
               <label class="form-label required" for="adm-ann-target">Target Audience</label>
               <select id="adm-ann-target" class="form-select">
-                <option value="ALL">All University Users (Students & Faculty)</option>
+                <option value="ALL">All University Users (Students &amp; Faculty)</option>
                 <option value="STUDENT">Students Only</option>
                 <option value="TEACHER">Faculty Teachers Only</option>
               </select>
@@ -278,6 +394,52 @@
         </form>
       </div>
     </div>
+
+    <!-- Native Dialog: Rejection Reason -->
+    <dialog id="rejection-reason-dialog" class="lms-dialog" closedby="closerequest" aria-labelledby="reject-dialog-title">
+      <div class="modal-header">
+        <h1 class="modal-title" id="reject-dialog-title" style="margin: 0;">Reject Request</h1>
+        <button type="button" class="modal-close" id="reject-dialog-close" aria-label="Close">&times;</button>
+      </div>
+      <form id="rejection-reason-form">
+        <div class="modal-body">
+          <p id="reject-dialog-subtitle" class="text-muted" style="font-size: 0.875rem; margin-bottom: 1rem;"></p>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="reject-reason-input">Rejection Reason (Optional but recommended)</label>
+            <textarea id="reject-reason-input" class="form-textarea" rows="3" placeholder="e.g., Enrollment number could not be verified with university records."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="reject-dialog-cancel" autofocus>Cancel</button>
+          <button type="submit" class="btn btn-danger" id="reject-dialog-submit">Confirm Reject</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Native Dialog: Display Approved One-Time Recovery Code -->
+    <dialog id="recovery-code-dialog" class="lms-dialog" closedby="closerequest" aria-labelledby="recovery-code-title">
+      <div class="modal-header">
+        <h1 class="modal-title" id="recovery-code-title" style="margin: 0;">One-Time Password Reset Code</h1>
+        <button type="button" class="modal-close" onclick="document.getElementById('recovery-code-dialog').close()" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-warning" style="margin-bottom: 1rem;">
+          <span>⚠️</span>
+          <span>Copy this one-time reset code now and share it through a verified offline channel. For security, it cannot be displayed again.</span>
+        </div>
+        <p style="font-size: 0.875rem; margin-bottom: 0.5rem;">Account: <strong id="rec-modal-account">-</strong></p>
+        <div style="display: flex; align-items: center; gap: 0.75rem; background: var(--bg-alt); padding: 0.85rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+          <code id="rec-modal-code" class="tabular-nums" style="font-size: 1.15rem; font-weight: 700; letter-spacing: 0.05em; flex: 1; word-break: break-all;">-</code>
+          <button type="button" class="btn btn-primary btn-sm" id="rec-modal-copy-btn">Copy Code</button>
+        </div>
+        <p id="rec-modal-expiry" class="text-muted" style="font-size: 0.8rem; margin-top: 0.65rem;"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('recovery-code-dialog').close()">Done</button>
+      </div>
+    </dialog>
+
+    <div id="toast-container"></div>
 
     <script src="/js/config.js"></script>
     <script src="/js/api.js"></script>

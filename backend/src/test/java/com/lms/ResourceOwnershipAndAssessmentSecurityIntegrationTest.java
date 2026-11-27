@@ -71,25 +71,39 @@ public class ResourceOwnershipAndAssessmentSecurityIntegrationTest {
     private String enrolledToken;
     private String outsiderToken;
 
+    private static final java.util.concurrent.atomic.AtomicLong MOBILE_SEQ = new java.util.concurrent.atomic.AtomicLong(9230000001L);
+
     @BeforeEach
     void setUp() {
         String uid = UUID.randomUUID().toString().substring(0, 8);
 
-        teacherA = new User("Prof A " + uid, "fac." + uid + "@lms.com", passwordEncoder.encode("FacPass!2026"), Role.TEACHER, "EMPA-" + uid, ApprovalStatus.APPROVED);
+        String facAMob = String.valueOf(MOBILE_SEQ.getAndIncrement());
+        teacherA = new User("Prof A " + uid, facAMob, "fac." + uid + "@lms.com", passwordEncoder.encode("FacPass!2026"), Role.TEACHER);
+        teacherA.setEmployeeId("EMPA-" + uid);
+        teacherA.setProfessionalId(facAMob);
+        teacherA.setApprovalStatus(ApprovalStatus.APPROVED);
         teacherA.setActive(true);
         teacherA = userRepository.save(teacherA);
 
-        // Intentionally share email prefix substring to catch substring-search IDOR bugs
-        teacherB = new User("Prof B " + uid, "fac." + uid + ".other@lms.com", passwordEncoder.encode("FacPass!2026"), Role.TEACHER, "EMPB-" + uid, ApprovalStatus.APPROVED);
+        // Intentionally share email & mobile prefix to catch substring-search IDOR bugs
+        String facBMob = String.valueOf(MOBILE_SEQ.getAndIncrement());
+        teacherB = new User("Prof B " + uid, facBMob, "fac." + uid + ".other@lms.com", passwordEncoder.encode("FacPass!2026"), Role.TEACHER);
+        teacherB.setEmployeeId("EMPB-" + uid);
+        teacherB.setProfessionalId(facBMob);
+        teacherB.setApprovalStatus(ApprovalStatus.APPROVED);
         teacherB.setActive(true);
         teacherB = userRepository.save(teacherB);
 
-        studentEnrolled = new User("Enrolled Stu " + uid, "stuin." + uid + "@lms.com", passwordEncoder.encode("StuPass!2026"), Role.STUDENT);
+        String stuInMob = String.valueOf(MOBILE_SEQ.getAndIncrement());
+        studentEnrolled = new User("Enrolled Stu " + uid, stuInMob, "stuin." + uid + "@lms.com", passwordEncoder.encode("StuPass!2026"), Role.STUDENT);
+        studentEnrolled.setProfessionalId(stuInMob);
         studentEnrolled.setApprovalStatus(ApprovalStatus.APPROVED);
         studentEnrolled.setActive(true);
         studentEnrolled = userRepository.save(studentEnrolled);
 
-        studentOutsider = new User("Outsider Stu " + uid, "stuout." + uid + "@lms.com", passwordEncoder.encode("StuPass!2026"), Role.STUDENT);
+        String stuOutMob = String.valueOf(MOBILE_SEQ.getAndIncrement());
+        studentOutsider = new User("Outsider Stu " + uid, stuOutMob, "stuout." + uid + "@lms.com", passwordEncoder.encode("StuPass!2026"), Role.STUDENT);
+        studentOutsider.setProfessionalId(stuOutMob);
         studentOutsider.setApprovalStatus(ApprovalStatus.APPROVED);
         studentOutsider.setActive(true);
         studentOutsider = userRepository.save(studentOutsider);
@@ -124,10 +138,10 @@ public class ResourceOwnershipAndAssessmentSecurityIntegrationTest {
         enrollmentRepository.save(new Enrollment(studentEnrolled, courseA));
         enrollmentRepository.save(new Enrollment(studentOutsider, courseB));
 
-        teacherAToken = jwtUtils.generateToken(teacherA.getEmail(), "TEACHER", teacherA.getTokenVersion());
-        teacherBToken = jwtUtils.generateToken(teacherB.getEmail(), "TEACHER", teacherB.getTokenVersion());
-        enrolledToken = jwtUtils.generateToken(studentEnrolled.getEmail(), "STUDENT", studentEnrolled.getTokenVersion());
-        outsiderToken = jwtUtils.generateToken(studentOutsider.getEmail(), "STUDENT", studentOutsider.getTokenVersion());
+        teacherAToken = jwtUtils.generateToken(teacherA.getMobileNumber(), "TEACHER", teacherA.getTokenVersion());
+        teacherBToken = jwtUtils.generateToken(teacherB.getMobileNumber(), "TEACHER", teacherB.getTokenVersion());
+        enrolledToken = jwtUtils.generateToken(studentEnrolled.getMobileNumber(), "STUDENT", studentEnrolled.getTokenVersion());
+        outsiderToken = jwtUtils.generateToken(studentOutsider.getMobileNumber(), "STUDENT", studentOutsider.getTokenVersion());
     }
 
     @Test

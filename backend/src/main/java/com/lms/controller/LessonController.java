@@ -31,7 +31,7 @@ public class LessonController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<LessonResponse> updateLesson(@PathVariable Long id,
                                                        @Valid @RequestBody LessonRequest request,
                                                        @AuthenticationPrincipal UserDetails userDetails) {
@@ -40,7 +40,7 @@ public class LessonController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<MessageResponse> deleteLesson(@PathVariable Long id,
                                                         @AuthenticationPrincipal UserDetails userDetails) {
         lessonService.deleteLesson(id, userDetails.getUsername());

@@ -50,7 +50,7 @@ public class CourseController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<CourseResponse> createCourse(@Valid @RequestBody CourseRequest request,
                                                        @AuthenticationPrincipal UserDetails userDetails) {
         CourseResponse response = courseService.createCourse(request, userDetails.getUsername());
@@ -58,7 +58,7 @@ public class CourseController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<CourseResponse> updateCourse(@PathVariable Long id,
                                                        @Valid @RequestBody CourseRequest request,
                                                        @AuthenticationPrincipal UserDetails userDetails) {
@@ -67,7 +67,7 @@ public class CourseController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<MessageResponse> deleteCourse(@PathVariable Long id,
                                                         @AuthenticationPrincipal UserDetails userDetails) {
         courseService.deleteCourse(id, userDetails.getUsername());
@@ -89,7 +89,7 @@ public class CourseController {
     }
 
     @PostMapping("/{id}/modules")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<ModuleResponse> createModule(@PathVariable Long id,
                                                        @Valid @RequestBody ModuleRequest request,
                                                        @AuthenticationPrincipal UserDetails userDetails) {
@@ -104,7 +104,7 @@ public class CourseController {
     }
 
     @PostMapping("/{id}/quizzes")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<QuizResponse> createQuiz(@PathVariable Long id,
                                                    @Valid @RequestBody QuizRequest request,
                                                    @AuthenticationPrincipal UserDetails userDetails) {
@@ -119,7 +119,7 @@ public class CourseController {
     }
 
     @PostMapping("/{id}/assignments")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<AssignmentResponse> createAssignment(@PathVariable Long id,
                                                                @Valid @RequestBody AssignmentRequest request,
                                                                @AuthenticationPrincipal UserDetails userDetails) {
@@ -128,7 +128,7 @@ public class CourseController {
     }
 
     @PostMapping(value = "/{id}/assignments/upload", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<AssignmentResponse> createAssignmentWithAttachment(
             @PathVariable Long id,
             @RequestParam("title") String title,

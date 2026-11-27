@@ -113,16 +113,16 @@
       </div>
 
 
-      <!-- Admin Card -->
+      <!-- Super Admin Card -->
       <div class="card" style="box-shadow: var(--shadow-lg);">
         <div class="card-body">
           <div class="stat-icon-wrap stat-icon-purple" style="margin-bottom: 1.25rem;">🏛️</div>
-          <h3 class="card-title" style="margin-bottom: 0.5rem;">Administrator</h3>
+          <h3 class="card-title" style="margin-bottom: 0.5rem;">Super Administrator</h3>
           <p class="text-muted" style="font-size: 0.875rem; margin-bottom: 1.5rem; line-height: 1.6;">
-            Oversee university statistics, manage student & teacher user accounts, toggle activation status, and supervise global course offerings.
+            Approve or reject student &amp; faculty registrations, manage recovery requests, audit system security alerts, and oversee campus academics.
           </p>
           <div class="flex flex-col gap-2">
-            <a href="/pages/login.html?role=ADMIN" class="btn btn-primary w-full justify-center" id="admin-portal-btn" style="background: #7c3aed; border-color: #6d28d9;">Enter as Admin</a>
+            <a href="/pages/login.html?role=SUPER_ADMIN" class="btn btn-primary w-full justify-center" id="admin-portal-btn" style="background: #7c3aed; border-color: #6d28d9;">Enter as Super Admin</a>
           </div>
         </div>
       </div>
@@ -152,7 +152,7 @@
             <div>
               <span class="text-muted" style="font-size: 0.75rem; text-transform: uppercase; font-weight: 600;">Security Mechanism</span>
               <p style="font-size: 0.9rem; font-weight: 500; margin-top: 0.25rem;">
-                JWT Bearer Token (Role Authoritative: ADMIN / TEACHER / STUDENT)
+                JWT Bearer Token (Mobile Auth · Roles: SUPER_ADMIN / TEACHER / STUDENT)
               </p>
             </div>
           </div>
@@ -176,7 +176,7 @@
           const navBtns = document.getElementById("auth-nav-buttons");
           if (navBtns) {
             navBtns.innerHTML = `
-              <span class="text-muted" style="font-size: 0.85rem;">Signed in as <strong>${window.common.escapeHTML(user.name)}</strong> (${user.role})</span>
+              <span class="text-muted" style="font-size: 0.85rem;">Signed in as <strong>${window.common.escapeHTML(user.name || user.mobileNumber || "User")}</strong> (${window.common.escapeHTML(user.role)})</span>
               <a href="${dashboardUrl}" class="btn btn-primary btn-sm">Go to Dashboard</a>
               <button class="btn btn-secondary btn-sm" onclick="window.auth.logout()">Log Out</button>
             `;
@@ -202,12 +202,12 @@
               studentBtn.className = "btn btn-primary w-full justify-center";
               studentBtn.innerText = "Open Student Dashboard →";
             }
-          } else if (user.role === "ADMIN") {
+          } else if (user.role === "ADMIN" || user.role === "SUPER_ADMIN") {
             const adminBtn = document.getElementById("admin-portal-btn");
             if (adminBtn) {
               adminBtn.href = "/admin/dashboard.html";
               adminBtn.className = "btn btn-primary w-full justify-center";
-              adminBtn.innerText = "Open Admin Dashboard →";
+              adminBtn.innerText = user.role === "SUPER_ADMIN" ? "Open Super Admin Center →" : "Open Admin Dashboard →";
             }
           }
         }

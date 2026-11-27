@@ -11,321 +11,332 @@
   </head>
   <body class="auth-page">
     <div class="auth-container">
-      <!-- Left Academic Brand Panel -->
+      <!-- Brand Panel -->
       <div class="auth-brand-panel">
         <div class="auth-brand-header">
-          <div class="university-badge">Galgotias University</div>
+          <div class="university-badge">Galgotias University · LMS 3.0</div>
           <h1 class="auth-brand-title">Galgotias LMS</h1>
           <p class="auth-brand-desc">
-            Access your course materials, interactive lesson modules, quizzes, and university assignments through a centralized academic portal.
+            University Learning Management System powered by mobile-number authentication, role-isolated dashboards, and verified academic workflows.
           </p>
+          <div id="role-context-badge" class="hidden"></div>
         </div>
 
         <div class="auth-brand-highlights">
           <div class="brand-feature-item">
-            <div class="brand-feature-icon">📚</div>
+            <div class="brand-feature-icon">📱</div>
             <div class="brand-feature-text">
-              <h4>Modular Courseware</h4>
-              <p>Explore structured lessons with real-time completion tracking.</p>
-            </div>
-          </div>
-          <div class="brand-feature-item">
-            <div class="brand-feature-icon">⚡</div>
-            <div class="brand-feature-text">
-              <h4>Interactive Quizzes</h4>
-              <p>Automatic scoring and immediate performance feedback from MariaDB.</p>
+              <h4>10-Digit Mobile Authentication</h4>
+              <p>Sign in securely using your registered 10-digit mobile number (your unique Student ID or Teacher ID).</p>
             </div>
           </div>
           <div class="brand-feature-item">
             <div class="brand-feature-icon">🛡️</div>
             <div class="brand-feature-text">
-              <h4>Role-Based Access Control</h4>
-              <p>Secure Spring Security authentication for Students, Teachers, and Admins.</p>
+              <h4>Centralized Registration Approval</h4>
+              <p>Student and Teacher accounts undergo Super Administrator verification prior to portal activation.</p>
+            </div>
+          </div>
+          <div class="brand-feature-item">
+            <div class="brand-feature-icon">🎓</div>
+            <div class="brand-feature-text">
+              <h4>Unified Academic Workspace</h4>
+              <p>Courses, modules, study materials, quizzes, assignments, attendance, and grades in one place.</p>
             </div>
           </div>
         </div>
 
         <div class="auth-brand-footer">
-          Connected to Spring Boot REST Backend · MariaDB Database: <code>lms_db</code>
+          &copy; 2026 Galgotias University · Academic Learning Platform
         </div>
       </div>
 
-      <!-- Right Form Panel -->
+      <!-- Login Form Panel -->
       <div class="auth-form-panel">
         <div class="auth-card">
           <div class="auth-card-header">
-            <div class="flex items-center justify-between">
-              <a href="/index.html" class="text-muted" style="font-size: 0.8125rem;">← Back to Home</a>
-              <button class="backend-status-pill" id="login-api-pill" onclick="window.common.openApiConfigModal()" style="cursor: pointer;">
-                <span class="status-dot connected" id="auth-status-dot"></span>
+            <div class="flex items-center justify-between" style="margin-bottom: 1rem;">
+              <a href="/index.html" class="text-muted" style="font-size: 0.8125rem;">&larr; Back to Home</a>
+              <button type="button" class="backend-status-pill" style="margin-bottom: 0; cursor: pointer;" onclick="window.common.openApiConfigModal()" title="Click to configure Spring Boot backend URL">
+                <span class="status-dot" id="auth-status-dot"></span>
                 <span id="auth-api-label">API: 8080</span>
               </button>
             </div>
             <h2 class="auth-card-title">Sign In to LMS</h2>
-            <p class="auth-card-subtitle">Enter your university credentials to continue</p>
-            <div id="role-portal-indicator" class="hidden"></div>
+            <p class="auth-card-subtitle">Enter your 10-digit mobile number and password</p>
           </div>
 
-          <div id="role-demo-hint" class="hidden"></div>
+          <div id="login-status-alert" class="alert hidden" role="status" aria-live="polite">
+            <span id="login-status-text"></span>
+          </div>
 
-          <!-- Alert Container for Backend / Validation Errors -->
           <div id="login-error-alert" class="alert alert-danger hidden" role="alert">
-            <span id="login-error-text"></span>
+            <span>&#9888;&#65039;</span>
+            <span id="login-error-text">Invalid mobile number or password.</span>
+          </div>
+
+          <div id="super-admin-setup-notice" class="alert alert-info hidden">
+            <span>ℹ️</span>
+            <div>
+              Initial Super Administrator setup has not been completed yet.
+              <a href="/pages/register-admin.html" style="font-weight: 600; text-decoration: underline;">Complete one-time setup &rarr;</a>
+            </div>
           </div>
 
           <form id="login-form" novalidate>
             <div class="form-group">
-              <label class="form-label required" for="email">University Email</label>
+              <label class="form-label required" for="mobileNumber">Mobile Number</label>
+              <span class="form-hint" id="mobile-hint">10-digit registered Indian mobile number</span>
               <input
-                type="email"
-                id="email"
-                name="email"
-                class="form-input"
-                placeholder="student@galgotiasuniversity.edu.in"
-                autocomplete="email"
+                type="tel"
+                id="mobileNumber"
+                name="mobileNumber"
+                class="form-input tabular-nums"
+                inputmode="numeric"
+                maxlength="10"
+                pattern="\d{10}"
+                autocomplete="username"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                enterkeyhint="next"
+                placeholder="Enter 10-digit mobile number"
+                aria-describedby="mobile-hint"
+                data-error="mobile-error"
                 required
               />
-              <span class="form-error hidden" id="email-error"></span>
+              <span class="form-error hidden" id="mobile-error">Please enter a valid 10-digit mobile number.</span>
             </div>
 
             <div class="form-group">
-              <div class="flex items-center justify-between" style="margin-bottom: 0.35rem;">
+              <div class="flex items-center justify-between" style="margin-bottom: 0.375rem;">
                 <label class="form-label required" for="password" style="margin-bottom: 0;">Password</label>
-                <a href="/pages/forgot-password.html" style="font-size: 0.8rem; color: var(--primary); text-decoration: none;">Forgot password?</a>
+                <a href="/pages/forgot-password.html" style="font-size: 0.8125rem; color: var(--primary); font-weight: 500;">Forgot Password?</a>
               </div>
-              <input
-                type="password"
-                id="password"
-                name="password"
-                class="form-input"
-                placeholder="••••••••"
-                autocomplete="current-password"
-                required
-              />
-              <span class="form-error hidden" id="password-error"></span>
+              <div class="password-input-wrap">
+                <input
+                  type="password"
+                  id="password"
+                  name="password"
+                  class="form-input"
+                  autocomplete="current-password"
+                  enterkeyhint="done"
+                  placeholder="Enter your password"
+                  data-error="password-error"
+                  required
+                />
+                <button
+                  type="button"
+                  class="password-toggle-btn"
+                  data-toggle-password="password"
+                  aria-pressed="false"
+                  aria-label="Show password"
+                >
+                  Show
+                </button>
+              </div>
+              <span class="form-error hidden" id="password-error">Password is required.</span>
             </div>
 
-            <button type="submit" id="login-submit-btn" class="btn btn-primary w-full justify-center btn-lg" style="margin-top: 0.5rem;">
-              <span id="login-btn-spinner" class="spinner hidden"></span>
-              <span id="login-btn-text">Sign In</span>
+            <div class="form-group flex items-center justify-between" style="margin-bottom: 1.5rem;">
+              <label class="checkbox-label" for="rememberMe">
+                <input type="checkbox" id="rememberMe" name="rememberMe" />
+                <span>Remember me on this device</span>
+              </label>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-full btn-lg" id="login-submit-btn">
+              Sign In
             </button>
           </form>
 
           <div class="auth-footer-links">
-            <p>Don't have an account yet? <a href="/pages/register.html">Register as Student</a></p>
-            <p style="margin-top: 0.5rem;">Faculty member? <a href="/pages/register-teacher.html" style="font-weight: 600; color: #166534;">Register as Teacher</a></p>
-            <p style="margin-top: 0.5rem;"><a href="/pages/login.html?role=ADMIN">Administrator Sign In</a></p>
+            <p>New Student? <a href="/pages/register.html">Register as Student</a></p>
+            <p style="margin-top: 0.45rem;">New Teacher? <a href="/pages/register-teacher.html">Register as Teacher</a></p>
+            <p style="margin-top: 0.45rem;"><a href="/pages/login.html?role=SUPER_ADMIN" class="text-muted" style="font-size: 0.8125rem;">Super Administrator Sign In</a></p>
           </div>
-
         </div>
       </div>
     </div>
 
-    <!-- Scripts -->
+    <div id="toast-container"></div>
+
     <script src="/js/config.js"></script>
     <script src="/js/api.js"></script>
     <script src="/js/auth.js"></script>
     <script src="/js/common.js"></script>
     <script>
-      document.addEventListener("DOMContentLoaded", () => {
-        const urlParams = new URLSearchParams(window.location.search);
-        const requestedRole = (urlParams.get("role") || "").trim().toUpperCase();
-
-        // 1. Role-aware authentication verification
+      document.addEventListener("DOMContentLoaded", async () => {
         if (window.auth.isAuthenticated()) {
-          const user = window.auth.getCurrentUser();
-          const currentRole = (user && user.role) ? user.role.toUpperCase() : "";
-
-          if (requestedRole && currentRole && requestedRole !== currentRole) {
-            // Contradicting session detected: User specifically clicked the TEACHER portal,
-            // but an existing session was saved as STUDENT (or vice-versa).
-            // Clear previous session so user is not bounced to the wrong dashboard.
-            localStorage.removeItem("lms_token");
-            localStorage.removeItem("lms_user");
-            window.common.showToast(
-              `Active session was for ${currentRole}. Switched to ${requestedRole} Portal sign-in.`,
-              "info"
-            );
-          } else {
-            // Session matches requested portal (or generic login), navigate to authorized dashboard
+          const currentUser = window.auth.getCurrentUser();
+          const currentRole = currentUser ? currentUser.role : null;
+          if (currentRole) {
             window.location.href = window.auth.getRoleDashboard(currentRole);
             return;
           }
         }
 
-        // 2. Check if redirected because session expired or newly registered
-        if (urlParams.get("expired") === "true") {
-          const alert = document.getElementById("login-error-alert");
-          document.getElementById("login-error-text").innerText = "Your session has expired. Please sign in again.";
-          alert.classList.remove("hidden");
-        } else if (urlParams.get("pending") === "true") {
-          window.common.showToast("Registration submitted! Your account is pending administrator approval before you can sign in.", "info", 8000);
-        } else if (urlParams.get("reset") === "true") {
-          window.common.showToast("Password updated successfully! Please sign in with your new password.", "success", 6000);
-        } else if (urlParams.get("registered") === "true") {
-          window.common.showToast("Registration successful! Please sign in with your credentials.", "success", 5000);
-        }
+        const loginForm = document.getElementById("login-form");
+        window.common.initAccessibleForm(loginForm);
+        window.common.bindPasswordToggles(loginForm);
 
-        // 3. Update API label
         const baseUrl = window.APP_CONFIG.getApiBaseUrl();
-        document.getElementById("auth-api-label").innerText = `API: ${baseUrl.replace(/^https?:\/\//, '')}`;
+        document.getElementById("auth-api-label").innerText = `API: ${baseUrl.replace(/^https?:\/\//, "")}`;
 
-        // 4. Adapt page appearance according to requested role
+        const urlParams = new URLSearchParams(window.location.search);
+        const requestedRole = (urlParams.get("role") || "").toUpperCase();
+        const roleContextBadge = document.getElementById("role-context-badge");
         const titleEl = document.querySelector(".auth-card-title");
         const subtitleEl = document.querySelector(".auth-card-subtitle");
-        const emailInput = document.getElementById("email");
-        const roleIndicator = document.getElementById("role-portal-indicator");
-        const roleHint = document.getElementById("role-demo-hint");
-        const footerLinks = document.querySelector(".auth-footer-links");
-        const submitBtnText = document.getElementById("login-btn-text");
+        const submitBtn = document.getElementById("login-submit-btn");
 
-        if (requestedRole === "TEACHER") {
-          if (titleEl) titleEl.innerText = "Teacher Portal Sign In";
-          if (subtitleEl) subtitleEl.innerText = "Enter faculty credentials to manage courses, syllabus & evaluate submissions";
-          if (emailInput) emailInput.placeholder = "teacher@lms.com";
-          if (submitBtnText) submitBtnText.innerText = "Sign In as Teacher";
-          if (roleIndicator) {
-            roleIndicator.className = "role-badge role-badge-teacher";
-            roleIndicator.innerHTML = "👨‍🏫 Faculty / Teacher Portal";
-            roleIndicator.classList.remove("hidden");
-          }
-          if (roleHint) {
-            roleHint.innerHTML = "";
-            roleHint.classList.add("hidden");
-          }
-          if (footerLinks) {
-            footerLinks.innerHTML = `
-              <p>Don't have a teacher account? <a href="/pages/register-teacher.html" style="font-weight: 600; color: #166534;">Register as Teacher</a></p>
-              <p style="margin-top: 0.5rem;">Need student access? <a href="/pages/login.html?role=STUDENT">Sign In as Student</a></p>
-              <p style="margin-top: 0.5rem;"><a href="/pages/login.html?role=ADMIN" class="text-muted" style="font-size: 0.8125rem;">Administrator Sign In</a></p>
-            `;
-          }
+        if (requestedRole === "SUPER_ADMIN" || requestedRole === "ADMIN") {
+          roleContextBadge.innerHTML = `<span class="role-badge role-badge-admin">🏛️ Super Administrator Portal</span>`;
+          roleContextBadge.classList.remove("hidden");
+          titleEl.innerText = "Super Administrator Sign In";
+          subtitleEl.innerText = "Access the centralized governance and approval console";
+          submitBtn.innerText = "Sign In as Super Admin";
+          submitBtn.style.backgroundColor = "#7c3aed";
+          submitBtn.style.borderColor = "#6d28d9";
 
+          try {
+            const status = await window.api.get("/api/auth/super-admin/status");
+            if (status && status.initialized === false) {
+              document.getElementById("super-admin-setup-notice").classList.remove("hidden");
+            }
+          } catch (e) {
+            // Backend health indicator shows connectivity status
+          }
+        } else if (requestedRole === "TEACHER") {
+          roleContextBadge.innerHTML = `<span class="role-badge role-badge-teacher">👨‍🏫 Teacher / Faculty Portal</span>`;
+          roleContextBadge.classList.remove("hidden");
+          titleEl.innerText = "Teacher Sign In";
+          subtitleEl.innerText = "Manage your courses, quizzes, and student evaluations";
+          submitBtn.innerText = "Sign In as Teacher";
         } else if (requestedRole === "STUDENT") {
-          if (titleEl) titleEl.innerText = "Student Portal Sign In";
-          if (subtitleEl) subtitleEl.innerText = "Enter student credentials to access enrolled courses, lessons & quizzes";
-          if (emailInput) emailInput.placeholder = "student@galgotiasuniversity.edu.in";
-          if (submitBtnText) submitBtnText.innerText = "Sign In as Student";
-          if (roleIndicator) {
-            roleIndicator.className = "role-badge role-badge-student";
-            roleIndicator.innerHTML = "👨‍🎓 Student Portal";
-            roleIndicator.classList.remove("hidden");
-          }
-          if (roleHint) {
-            roleHint.innerHTML = "";
-            roleHint.classList.add("hidden");
-          }
-          if (footerLinks) {
-            footerLinks.innerHTML = `
-              <p>Don't have an account yet? <a href="/pages/register.html">Register as Student</a></p>
-              <p style="margin-top: 0.5rem;">Faculty member? <a href="/pages/login.html?role=TEACHER">Teacher Portal Sign In</a></p>
-            `;
-          }
-        } else if (requestedRole === "ADMIN") {
-          if (titleEl) titleEl.innerText = "Administrator Sign In";
-          if (subtitleEl) subtitleEl.innerText = "Enter administrative credentials for system supervision";
-          if (emailInput) emailInput.placeholder = "admin@galgotiasuniversity.edu.in";
-          if (submitBtnText) submitBtnText.innerText = "Sign In as Admin";
-          if (roleIndicator) {
-            roleIndicator.className = "role-badge role-badge-admin";
-            roleIndicator.innerHTML = "🏛️ Administrator Portal";
-            roleIndicator.classList.remove("hidden");
-          }
-          if (roleHint) {
-            roleHint.innerHTML = "";
-            roleHint.classList.add("hidden");
-          }
-          if (footerLinks) {
-            footerLinks.innerHTML = `
-              <p class="text-muted" style="font-size: 0.8125rem;">Administrator accounts are managed centrally by the university system.</p>
-              <p style="margin-top: 0.5rem;"><a href="/pages/login.html?role=STUDENT">Student Sign In</a> · <a href="/pages/login.html?role=TEACHER">Teacher Sign In</a></p>
-            `;
-          }
+          roleContextBadge.innerHTML = `<span class="role-badge role-badge-student">👨‍🎓 Student Academic Portal</span>`;
+          roleContextBadge.classList.remove("hidden");
+          titleEl.innerText = "Student Sign In";
+          subtitleEl.innerText = "Access your courses, lectures, assignments, and grades";
+          submitBtn.innerText = "Sign In as Student";
         }
 
-        // 5. Login form submission
-        const form = document.getElementById("login-form");
+        const statusAlert = document.getElementById("login-status-alert");
+        const statusText = document.getElementById("login-status-text");
+        if (urlParams.get("setup") === "complete") {
+          statusAlert.className = "alert alert-success";
+          statusText.innerText = "Super Administrator account initialized. Please sign in with your mobile number and password.";
+          statusAlert.classList.remove("hidden");
+        } else if (urlParams.get("loggedOut") === "true") {
+          statusAlert.className = "alert alert-info";
+          statusText.innerText = "You have been signed out cleanly.";
+          statusAlert.classList.remove("hidden");
+        } else if (urlParams.get("expired") === "true") {
+          statusAlert.className = "alert alert-warning";
+          statusText.innerText = "Your session expired. Please sign in again.";
+          statusAlert.classList.remove("hidden");
+        }
+
+        const health = await window.APP_CONFIG.checkBackendHealth();
+        const statusDot = document.getElementById("auth-status-dot");
+        if (health.connected) {
+          statusDot.classList.add("connected");
+          statusDot.title = "Connected to Galgotias LMS Backend";
+        } else {
+          statusDot.classList.add("disconnected");
+          statusDot.title = `Unable to reach backend at ${health.url}`;
+        }
+
+        const mobileInput = document.getElementById("mobileNumber");
         const passwordInput = document.getElementById("password");
-        const submitBtn = document.getElementById("login-submit-btn");
-        const btnText = document.getElementById("login-btn-text");
-        const btnSpinner = document.getElementById("login-btn-spinner");
+        const rememberMeInput = document.getElementById("rememberMe");
+        const mobileErr = document.getElementById("mobile-error");
+        const passwordErr = document.getElementById("password-error");
         const errorAlert = document.getElementById("login-error-alert");
         const errorText = document.getElementById("login-error-text");
 
-        form.addEventListener("submit", async (e) => {
+        mobileInput.addEventListener("input", () => {
+          mobileInput.value = mobileInput.value.replace(/\D/g, "").slice(0, 10);
+          mobileErr.classList.add("hidden");
+          mobileInput.classList.remove("user-invalid-fallback");
+        });
+        passwordInput.addEventListener("input", () => {
+          passwordErr.classList.add("hidden");
+          passwordInput.classList.remove("user-invalid-fallback");
+        });
+
+        loginForm.addEventListener("submit", async (e) => {
           e.preventDefault();
           errorAlert.classList.add("hidden");
-          document.getElementById("email-error").classList.add("hidden");
-          document.getElementById("password-error").classList.add("hidden");
+          mobileErr.classList.add("hidden");
+          passwordErr.classList.add("hidden");
 
-          const email = emailInput.value.trim();
+          const mobileNumber = mobileInput.value.trim();
           const password = passwordInput.value;
+          const rememberMe = Boolean(rememberMeInput.checked);
+          let firstInvalid = null;
 
-          // Client-side validation
-          let isValid = true;
-          if (!email) {
-            document.getElementById("email-error").innerText = "Email is required.";
-            document.getElementById("email-error").classList.remove("hidden");
-            isValid = false;
-          } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            document.getElementById("email-error").innerText = "Please enter a valid email address.";
-            document.getElementById("email-error").classList.remove("hidden");
-            isValid = false;
+          if (!/^\d{10}$/.test(mobileNumber)) {
+            mobileErr.innerText = "Please enter a valid 10-digit mobile number.";
+            mobileErr.classList.remove("hidden");
+            mobileInput.classList.add("user-invalid-fallback");
+            mobileInput.setAttribute("aria-invalid", "true");
+            firstInvalid = firstInvalid || mobileInput;
           }
 
           if (!password) {
-            document.getElementById("password-error").innerText = "Password is required.";
-            document.getElementById("password-error").classList.remove("hidden");
-            isValid = false;
+            passwordErr.innerText = "Password is required.";
+            passwordErr.classList.remove("hidden");
+            passwordInput.classList.add("user-invalid-fallback");
+            passwordInput.setAttribute("aria-invalid", "true");
+            firstInvalid = firstInvalid || passwordInput;
           }
 
-          if (!isValid) return;
+          if (firstInvalid) {
+            firstInvalid.focus();
+            return;
+          }
 
-          // Loading state
+          const origBtnText = submitBtn.innerText;
           submitBtn.disabled = true;
-          btnSpinner.classList.remove("hidden");
-          btnText.innerText = "Authenticating...";
+          submitBtn.innerHTML = `<span class="spinner"></span> Signing in...`;
 
           try {
-            const response = await window.api.post("/api/auth/login", { email, password });
-            
-            // Save token and user details to localStorage
+            const response = await window.api.post("/api/auth/login", {
+              mobileNumber,
+              password,
+              rememberMe
+            });
             window.auth.saveAuth(response);
-            const user = window.auth.getCurrentUser();
-            const actualRole = (user && user.role) ? user.role.toUpperCase() : "STUDENT";
 
-            // Strict Role-Based Redirection:
-            // Teachers MUST be redirected to the Teacher Dashboard.
-            // Students MUST be redirected to the Student Dashboard.
-            // Admins MUST be redirected to the Admin Dashboard.
-            let destination = window.auth.getRoleDashboard(actualRole);
+            const savedUser = window.auth.getCurrentUser();
+            const actualRole = savedUser ? savedUser.role : "STUDENT";
+
+            window.common.showToast("Signed in successfully!", "success");
+
             const returnUrl = urlParams.get("returnUrl");
-
-            if (returnUrl && !returnUrl.includes("login.html") && !returnUrl.includes("register.html")) {
+            let destination = window.auth.getRoleDashboard(actualRole);
+            if (returnUrl) {
               const decoded = decodeURIComponent(returnUrl);
-              // Only honor returnUrl if it belongs to the authenticated role's authorized namespace
-              if (actualRole === "TEACHER" && !decoded.startsWith("/student/") && !decoded.startsWith("/admin/")) {
-                destination = decoded;
-              } else if (actualRole === "STUDENT" && !decoded.startsWith("/teacher/") && !decoded.startsWith("/admin/")) {
-                destination = decoded;
-              } else if (actualRole === "ADMIN" && !decoded.startsWith("/student/")) {
-                destination = decoded;
+              if (decoded.startsWith("/") && !decoded.startsWith("//")) {
+                if (actualRole === "STUDENT" && !decoded.startsWith("/teacher/") && !decoded.startsWith("/admin/")) {
+                  destination = decoded;
+                } else if (actualRole === "TEACHER" && !decoded.startsWith("/student/") && !decoded.startsWith("/admin/")) {
+                  destination = decoded;
+                } else if ((actualRole === "ADMIN" || actualRole === "SUPER_ADMIN") && !decoded.startsWith("/student/")) {
+                  destination = decoded;
+                }
               }
             }
-
-            window.common.showToast(`Signed in successfully as ${actualRole}. Redirecting to dashboard...`, "success");
 
             setTimeout(() => {
               window.location.href = destination;
             }, 350);
           } catch (err) {
-            errorText.innerText = err.message || "Invalid email or password.";
+            errorText.innerText = err.message || "Invalid mobile number or password.";
             errorAlert.classList.remove("hidden");
             submitBtn.disabled = false;
-            btnSpinner.classList.add("hidden");
-            btnText.innerText = requestedRole === "TEACHER" ? "Sign In as Teacher" :
-                                requestedRole === "STUDENT" ? "Sign In as Student" :
-                                requestedRole === "ADMIN" ? "Sign In as Admin" : "Sign In";
+            submitBtn.innerText = origBtnText;
           }
         });
       });

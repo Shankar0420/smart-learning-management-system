@@ -3,6 +3,7 @@ package com.lms;
 import com.lms.dto.AiChatRequest;
 import com.lms.dto.AnnouncementRequest;
 import com.lms.dto.AttendanceSessionRequest;
+import com.lms.entity.ApprovalStatus;
 import com.lms.entity.AttendanceStatus;
 import com.lms.entity.Role;
 import com.lms.entity.User;
@@ -20,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -43,6 +45,8 @@ public class UniversityPlatformEnhancementIntegrationTest {
     @Autowired
     private JwtUtils jwtUtils;
 
+    private static final AtomicLong MOBILE_SEQ = new AtomicLong(9210000001L);
+
     private String adminToken;
     private String teacherToken;
     private String studentToken;
@@ -51,13 +55,22 @@ public class UniversityPlatformEnhancementIntegrationTest {
     void setUp() {
         String uid = UUID.randomUUID().toString().substring(0, 8);
 
-        User admin = userRepository.save(new User("Test Admin", "admin." + uid + "@lms.com", passwordEncoder.encode("TestSeedAdmin!99"), Role.ADMIN));
-        User teacher = userRepository.save(new User("Test Teacher", "teacher." + uid + "@lms.com", passwordEncoder.encode("TestSeedTeacher!99"), Role.TEACHER));
-        User student = userRepository.save(new User("Test Student", "student." + uid + "@lms.com", passwordEncoder.encode("TestSeedStudent!99"), Role.STUDENT));
+        User admin = userRepository.findByMobileNumber("9905340058").orElseThrow();
+        User teacher = new User("Test Teacher", String.valueOf(MOBILE_SEQ.getAndIncrement()),
+                "teacher." + uid + "@lms.com", passwordEncoder.encode("TestSeedTeacher!99"), Role.TEACHER);
+        teacher.setApprovalStatus(ApprovalStatus.APPROVED);
+        teacher.setActive(true);
+        teacher = userRepository.save(teacher);
 
-        adminToken = "Bearer " + jwtUtils.generateToken(admin.getEmail(), admin.getRole().name());
-        teacherToken = "Bearer " + jwtUtils.generateToken(teacher.getEmail(), teacher.getRole().name());
-        studentToken = "Bearer " + jwtUtils.generateToken(student.getEmail(), student.getRole().name());
+        User student = new User("Test Student", String.valueOf(MOBILE_SEQ.getAndIncrement()),
+                "student." + uid + "@lms.com", passwordEncoder.encode("TestSeedStudent!99"), Role.STUDENT);
+        student.setApprovalStatus(ApprovalStatus.APPROVED);
+        student.setActive(true);
+        student = userRepository.save(student);
+
+        adminToken = "Bearer " + jwtUtils.generateToken(admin.getMobileNumber(), admin.getRole().name());
+        teacherToken = "Bearer " + jwtUtils.generateToken(teacher.getMobileNumber(), teacher.getRole().name());
+        studentToken = "Bearer " + jwtUtils.generateToken(student.getMobileNumber(), student.getRole().name());
     }
 
     @Test

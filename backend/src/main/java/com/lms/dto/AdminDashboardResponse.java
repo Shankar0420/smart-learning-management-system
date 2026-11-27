@@ -8,8 +8,14 @@ public class AdminDashboardResponse {
     private long totalEnrollments;
     private long pendingTeachers;
     private long pendingStudents;
+    private long rejectedRegistrations;
+    private long pendingPasswordRecoveries;
     private long activeAccounts;
     private long inactiveAccounts;
+    private long totalMaterials;
+    private long totalQuizzes;
+    private long totalAssignments;
+    private long securityAlertsCount;
 
     public AdminDashboardResponse() {}
 
@@ -69,4 +75,22 @@ public class AdminDashboardResponse {
 
     public long getInactiveAccounts() { return inactiveAccounts; }
     public void setInactiveAccounts(long inactiveAccounts) { this.inactiveAccounts = inactiveAccounts; }
+
+    public long getRejectedRegistrations() { return rejectedRegistrations; }
+    public void setRejectedRegistrations(long rejectedRegistrations) { this.rejectedRegistrations = rejectedRegistrations; }
+
+    public long getPendingPasswordRecoveries() { return pendingPasswordRecoveries; }
+    public void setPendingPasswordRecoveries(long pendingPasswordRecoveries) { this.pendingPasswordRecoveries = pendingPasswordRecoveries; }
+
+    public long getTotalMaterials() { return totalMaterials; }
+    public void setTotalMaterials(long totalMaterials) { this.totalMaterials = totalMaterials; }
+
+    public long getTotalQuizzes() { return totalQuizzes; }
+    public void setTotalQuizzes(long totalQuizzes) { this.totalQuizzes = totalQuizzes; }
+
+    public long getTotalAssignments() { return totalAssignments; }
+    public void setTotalAssignments(long totalAssignments) { this.totalAssignments = totalAssignments; }
+
+    public long getSecurityAlertsCount() { return securityAlertsCount; }
+    public void setSecurityAlertsCount(long securityAlertsCount) { this.securityAlertsCount = securityAlertsCount; }
 }

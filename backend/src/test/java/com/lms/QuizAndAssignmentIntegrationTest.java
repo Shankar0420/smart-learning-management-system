@@ -45,8 +45,8 @@ public class QuizAndAssignmentIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        teacherToken = "Bearer " + jwtUtils.generateToken("teacher@lms.com", "TEACHER");
-        student1Token = "Bearer " + jwtUtils.generateToken("student1@lms.com", "STUDENT");
+        teacherToken = "Bearer " + jwtUtils.generateToken("9123456780", "TEACHER");
+        student1Token = "Bearer " + jwtUtils.generateToken("9876543210", "STUDENT");
     }
 
     @Test

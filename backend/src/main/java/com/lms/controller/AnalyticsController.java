@@ -29,7 +29,7 @@ public class AnalyticsController {
     }
 
     @GetMapping("/admin")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<Map<String, Object>> getAdminAnalytics() {
         return ResponseEntity.ok(analyticsService.getAdminAnalytics());
     }

@@ -43,11 +43,11 @@ public class CourseAndEnrollmentIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        teacherToken = "Bearer " + jwtUtils.generateToken("teacher@lms.com", "TEACHER");
-        student1Token = "Bearer " + jwtUtils.generateToken("student1@lms.com", "STUDENT");
-        student2Token = "Bearer " + jwtUtils.generateToken("student2@lms.com", "STUDENT");
+        teacherToken = "Bearer " + jwtUtils.generateToken("9123456780", "TEACHER");
+        student1Token = "Bearer " + jwtUtils.generateToken("9876543210", "STUDENT");
+        student2Token = "Bearer " + jwtUtils.generateToken("9876543211", "STUDENT");
 
-        userRepository.findByEmail("student2@lms.com").ifPresent(s -> {
+        userRepository.findByMobileNumber("9876543211").ifPresent(s -> {
             enrollmentRepository.findByStudentIdAndCourseId(s.getId(), 2L).ifPresent(enrollmentRepository::delete);
             enrollmentRepository.findByStudentIdAndCourseId(s.getId(), 3L).ifPresent(enrollmentRepository::delete);
         });

@@ -6,6 +6,7 @@ public class AuditLogResponse {
     private Long id;
     private Long userId;
     private String userEmail;
+    private String actorMobile;
     private String action;
     private String entityType;
     private String entityId;
@@ -16,17 +17,23 @@ public class AuditLogResponse {
     public AuditLogResponse() {
     }
 
-    public AuditLogResponse(Long id, Long userId, String userEmail, String action, String entityType,
+    public AuditLogResponse(Long id, Long userId, String userEmail, String actorMobile, String action, String entityType,
                             String entityId, String details, String ipAddress, LocalDateTime createdAt) {
         this.id = id;
         this.userId = userId;
         this.userEmail = userEmail;
+        this.actorMobile = actorMobile;
         this.action = action;
         this.entityType = entityType;
         this.entityId = entityId;
         this.details = details;
         this.ipAddress = ipAddress;
         this.createdAt = createdAt;
+    }
+
+    public AuditLogResponse(Long id, Long userId, String userEmail, String action, String entityType,
+                            String entityId, String details, String ipAddress, LocalDateTime createdAt) {
+        this(id, userId, userEmail, null, action, entityType, entityId, details, ipAddress, createdAt);
     }
 
     public Long getId() {
@@ -51,6 +58,14 @@ public class AuditLogResponse {
 
     public void setUserEmail(String userEmail) {
         this.userEmail = userEmail;
+    }
+
+    public String getActorMobile() {
+        return actorMobile;
+    }
+
+    public void setActorMobile(String actorMobile) {
+        this.actorMobile = actorMobile;
     }
 
     public String getAction() {

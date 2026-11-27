@@ -19,6 +19,8 @@ import java.util.UUID;
 @Component
 public class JwtUtils {
 
+    private static final long MAX_REMEMBER_ME_MS = 7L * 24 * 60 * 60 * 1000L;
+
     @Value("${app.jwt.secret}")
     private String jwtSecret;
 
@@ -33,19 +35,24 @@ public class JwtUtils {
         return Keys.hmacShaKeyFor(effectiveSecret.getBytes(StandardCharsets.UTF_8));
     }
 
-    public String generateToken(String email, String role) {
-        return generateToken(email, role, 1);
+    public String generateToken(String subject, String role) {
+        return generateToken(subject, role, 1, false);
     }
 
-    public String generateToken(String email, String role, int tokenVersion) {
+    public String generateToken(String subject, String role, int tokenVersion) {
+        return generateToken(subject, role, tokenVersion, false);
+    }
+
+    public String generateToken(String subject, String role, int tokenVersion, boolean rememberMe) {
         Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
+        long ttl = rememberMe ? Math.max(jwtExpirationMs, MAX_REMEMBER_ME_MS) : jwtExpirationMs;
+        Date expiryDate = new Date(now.getTime() + ttl);
         String tokenId = UUID.randomUUID().toString();
 
         return Jwts.builder()
                 .id(tokenId)
                 .issuer(jwtIssuer)
-                .subject(email)
+                .subject(subject)
                 .claim("role", role)
                 .claim("tokenVersion", tokenVersion)
                 .issuedAt(now)
@@ -72,12 +79,16 @@ public class JwtUtils {
         }
     }
 
-    public String getEmailFromToken(String token) {
+    public String getSubjectFromToken(String token) {
         Claims claims = parseClaimsIfValid(token);
         if (claims == null) {
             throw new JwtException("Invalid JWT token");
         }
         return claims.getSubject();
+    }
+
+    public String getEmailFromToken(String token) {
+        return getSubjectFromToken(token);
     }
 
     public String getTokenIdFromToken(String token) {

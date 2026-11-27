@@ -9,6 +9,8 @@ public class FacultyProfileResponse {
 
     private Long id;
     private String name;
+    private String mobileNumber;
+    private String teacherId;
     private String email;
     private String employeeId;
     private String department;
@@ -32,6 +34,12 @@ public class FacultyProfileResponse {
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+
+    public String getMobileNumber() { return mobileNumber; }
+    public void setMobileNumber(String mobileNumber) { this.mobileNumber = mobileNumber; }
+
+    public String getTeacherId() { return teacherId; }
+    public void setTeacherId(String teacherId) { this.teacherId = teacherId; }
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }

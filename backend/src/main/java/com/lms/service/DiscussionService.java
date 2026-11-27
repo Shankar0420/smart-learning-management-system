@@ -69,8 +69,8 @@ public class DiscussionService {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + courseId));
 
-        User author = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User author = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         DiscussionThread thread = new DiscussionThread();
         thread.setCourse(course);
@@ -89,8 +89,8 @@ public class DiscussionService {
 
         enrollmentService.checkStudentEnrollmentOrTeacherAdmin(thread.getCourse().getId(), userEmail);
 
-        User author = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User author = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         DiscussionReply reply = new DiscussionReply();
         reply.setThread(thread);
@@ -118,10 +118,10 @@ public class DiscussionService {
         DiscussionThread thread = threadRepository.findById(threadId)
                 .orElseThrow(() -> new ResourceNotFoundException("Thread not found with id: " + threadId));
 
-        User user = userRepository.findByEmail(userEmail)
+        User user = userRepository.findByLoginIdentifier(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
-        if (user.getRole() != Role.ADMIN && !thread.getCourse().getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !thread.getCourse().getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Only faculty or administrators can pin threads");
         }
 
@@ -135,12 +135,12 @@ public class DiscussionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Reply not found with id: " + replyId));
 
         DiscussionThread thread = reply.getThread();
-        User user = userRepository.findByEmail(userEmail)
+        User user = userRepository.findByLoginIdentifier(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         boolean isThreadAuthor = thread.getAuthor().getId().equals(user.getId());
         boolean isTeacher = thread.getCourse().getTeacher().getId().equals(user.getId());
-        boolean isAdmin = user.getRole() == Role.ADMIN;
+        boolean isAdmin = user.isAdminOrSuperAdmin();
 
         if (!isThreadAuthor && !isTeacher && !isAdmin) {
             throw new ForbiddenException("Not authorized to mark accepted solution");
@@ -155,10 +155,10 @@ public class DiscussionService {
         DiscussionThread thread = threadRepository.findById(threadId)
                 .orElseThrow(() -> new ResourceNotFoundException("Thread not found with id: " + threadId));
 
-        User user = userRepository.findByEmail(userEmail)
+        User user = userRepository.findByLoginIdentifier(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
-        if (user.getRole() != Role.ADMIN && !thread.getAuthor().getId().equals(user.getId()) && !thread.getCourse().getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !thread.getAuthor().getId().equals(user.getId()) && !thread.getCourse().getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Not authorized to delete this thread");
         }
 

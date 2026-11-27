@@ -78,11 +78,11 @@ public class StudyMaterialService {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + courseId));
 
-        User teacher = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User teacher = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
         // Authorization: Only the course's teacher or an Admin can upload
-        if (teacher.getRole() != Role.ADMIN && !course.getTeacher().getId().equals(teacher.getId())) {
+        if (!teacher.isAdminOrSuperAdmin() && !course.getTeacher().getId().equals(teacher.getId())) {
             throw new ForbiddenException("Only the course faculty or an administrator can upload study materials for this course");
         }
 
@@ -123,12 +123,12 @@ public class StudyMaterialService {
         StudyMaterial material = studyMaterialRepository.findById(materialId)
                 .orElseThrow(() -> new ResourceNotFoundException("Study material not found with id: " + materialId));
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         boolean isCourseTeacher = material.getCourse().getTeacher().getId().equals(user.getId());
         boolean isUploader = material.getUploadedBy().getId().equals(user.getId());
-        boolean isAdmin = user.getRole() == Role.ADMIN;
+        boolean isAdmin = user.isAdminOrSuperAdmin();
 
         if (!isAdmin && !isCourseTeacher && !isUploader) {
             throw new ForbiddenException("You are not authorized to edit this study material");
@@ -159,12 +159,12 @@ public class StudyMaterialService {
         StudyMaterial material = studyMaterialRepository.findById(materialId)
                 .orElseThrow(() -> new ResourceNotFoundException("Study material not found with id: " + materialId));
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         boolean isCourseTeacher = material.getCourse().getTeacher().getId().equals(user.getId());
         boolean isUploader = material.getUploadedBy().getId().equals(user.getId());
-        boolean isAdmin = user.getRole() == Role.ADMIN;
+        boolean isAdmin = user.isAdminOrSuperAdmin();
 
         if (!isAdmin && !isCourseTeacher && !isUploader) {
             throw new ForbiddenException("You are not authorized to replace this file");
@@ -194,8 +194,8 @@ public class StudyMaterialService {
         StudyMaterial material = studyMaterialRepository.findById(materialId)
                 .orElseThrow(() -> new ResourceNotFoundException("Study material not found with id: " + materialId));
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         enrollmentService.checkStudentEnrollmentOrTeacherAdmin(material.getCourse().getId(), userEmail);
         if (user.getRole() == Role.STUDENT && !material.isPublished()) {
@@ -213,8 +213,8 @@ public class StudyMaterialService {
     }
 
     public List<StudyMaterialResponse> getBookmarkedMaterials(String userEmail) {
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         List<StudyMaterialBookmark> bookmarks = bookmarkRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
         return bookmarks.stream()
@@ -226,8 +226,8 @@ public class StudyMaterialService {
     }
 
     public List<StudyMaterialResponse> searchMaterials(String userEmail, String keyword, String category, String semester, Long courseId) {
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         List<Long> courseIds = new ArrayList<>();
         if (courseId != null) {
@@ -264,8 +264,8 @@ public class StudyMaterialService {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + courseId));
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         // Enforce student enrollment or teacher/admin access
         enrollmentService.checkStudentEnrollmentOrTeacherAdmin(courseId, userEmail);
@@ -280,8 +280,8 @@ public class StudyMaterialService {
     }
 
     public List<StudyMaterialResponse> getMaterialsByTeacher(String teacherEmail) {
-        User teacher = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User teacher = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
         return studyMaterialRepository.findByUploadedById(teacher.getId()).stream()
                 .map(m -> mapToResponse(m, teacher.getId()))
@@ -293,8 +293,8 @@ public class StudyMaterialService {
                 .orElseThrow(() -> new ResourceNotFoundException("Study material not found with id: " + materialId));
 
         enrollmentService.checkStudentEnrollmentOrTeacherAdmin(material.getCourse().getId(), userEmail);
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
         if (user.getRole() == Role.STUDENT && !material.isPublished()) {
             throw new ForbiddenException("This study material is not currently published");
         }
@@ -322,12 +322,12 @@ public class StudyMaterialService {
         StudyMaterial material = studyMaterialRepository.findById(materialId)
                 .orElseThrow(() -> new ResourceNotFoundException("Study material not found with id: " + materialId));
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         boolean isCourseTeacher = material.getCourse().getTeacher().getId().equals(user.getId());
         boolean isUploader = material.getUploadedBy().getId().equals(user.getId());
-        boolean isAdmin = user.getRole() == Role.ADMIN;
+        boolean isAdmin = user.isAdminOrSuperAdmin();
 
         if (!isAdmin && !isCourseTeacher && !isUploader) {
             throw new ForbiddenException("You are not authorized to delete this study material");

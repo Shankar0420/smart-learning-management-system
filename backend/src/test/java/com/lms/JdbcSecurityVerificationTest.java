@@ -46,15 +46,15 @@ public class JdbcSecurityVerificationTest {
             assertTrue(hasUsers, "users table must exist");
             assertTrue(hasRevokedTokens, "revoked_tokens table must exist");
 
-            // 2. Verify seed admin record via PreparedStatement (parameterized query)
+            // 2. Verify seed Super Admin record via PreparedStatement (parameterized query)
             long existingAdminId = -1;
-            String queryAdmin = "SELECT id, email, role, active FROM users WHERE email = ?";
+            String queryAdmin = "SELECT id, mobile_number, role, active FROM users WHERE mobile_number = ?";
             try (PreparedStatement ps = conn.prepareStatement(queryAdmin)) {
-                ps.setString(1, "admin@lms.com");
+                ps.setString(1, "9905340058");
                 try (ResultSet rs = ps.executeQuery()) {
-                    assertTrue(rs.next(), "Seeded admin row should exist in test database");
+                    assertTrue(rs.next(), "Seeded Super Admin row should exist in test database");
                     existingAdminId = rs.getLong("id");
-                    assertEquals("ADMIN", rs.getString("role"));
+                    assertEquals("SUPER_ADMIN", rs.getString("role"));
                     assertTrue(rs.getBoolean("active"));
                 }
             }

@@ -45,5 +45,9 @@ server.error.include-message=never
 spring.jackson.serialization.write-dates-as-timestamps=false
 spring.jackson.default-property-inclusion=non_null
 
+# Super Administrator Configuration (Galgotias LMS 3.0)
+app.super-admin.mobile=${SUPER_ADMIN_MOBILE:9905340058}
+app.super-admin.initial-password=${SUPER_ADMIN_INITIAL_PASSWORD:}
+
 # Seed control (always disabled unless explicitly configured for isolated dev/test environments)
 app.seed.enabled=${APP_SEED_ENABLED:false}

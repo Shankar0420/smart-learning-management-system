@@ -78,17 +78,30 @@ public class UniversityMasterUpgradeIntegrationTest {
     private String studentToken;
     private String adminToken;
 
+    private static final java.util.concurrent.atomic.AtomicLong MOBILE_SEQ = new java.util.concurrent.atomic.AtomicLong(9220000001L);
+
     @BeforeEach
     void setUp() {
         String uid = UUID.randomUUID().toString().substring(0, 8);
 
-        admin = userRepository.save(new User("Admin " + uid, "admin." + uid + "@galgotias.edu", passwordEncoder.encode("TestSeedAdmin!99"), Role.ADMIN));
+        admin = userRepository.findByMobileNumber("9905340058").orElseThrow();
 
-        teacher = new User("Dr. Sharma " + uid, "sharma." + uid + "@galgotias.edu", passwordEncoder.encode("TestSeedTeacher!99"), Role.TEACHER, "EMP" + uid, ApprovalStatus.APPROVED);
+        String teacherMobile = String.valueOf(MOBILE_SEQ.getAndIncrement());
+        teacher = new User("Dr. Sharma " + uid, teacherMobile, "sharma." + uid + "@galgotias.edu",
+                passwordEncoder.encode("TestSeedTeacher!99"), Role.TEACHER);
+        teacher.setEmployeeId("EMP" + uid);
+        teacher.setProfessionalId(teacherMobile);
+        teacher.setApprovalStatus(ApprovalStatus.APPROVED);
+        teacher.setActive(true);
         teacher.setDepartment("Computer Science");
         teacher = userRepository.save(teacher);
 
-        student = new User("Aarav Patel " + uid, "aarav." + uid + "@galgotias.edu", passwordEncoder.encode("TestSeedStudent!99"), Role.STUDENT);
+        String studentMobile = String.valueOf(MOBILE_SEQ.getAndIncrement());
+        student = new User("Aarav Patel " + uid, studentMobile, "aarav." + uid + "@galgotias.edu",
+                passwordEncoder.encode("TestSeedStudent!99"), Role.STUDENT);
+        student.setProfessionalId(studentMobile);
+        student.setApprovalStatus(ApprovalStatus.APPROVED);
+        student.setActive(true);
         student.setEnrollmentNumber("GU" + uid);
         student = userRepository.save(student);
 
@@ -102,9 +115,9 @@ public class UniversityMasterUpgradeIntegrationTest {
         Enrollment enrollment = new Enrollment(student, course);
         enrollmentRepository.save(enrollment);
 
-        adminToken = jwtUtils.generateToken(admin.getEmail(), admin.getRole().name());
-        teacherToken = jwtUtils.generateToken(teacher.getEmail(), teacher.getRole().name());
-        studentToken = jwtUtils.generateToken(student.getEmail(), student.getRole().name());
+        adminToken = jwtUtils.generateToken(admin.getMobileNumber(), admin.getRole().name());
+        teacherToken = jwtUtils.generateToken(teacher.getMobileNumber(), teacher.getRole().name());
+        studentToken = jwtUtils.generateToken(student.getMobileNumber(), student.getRole().name());
     }
 
     @Test

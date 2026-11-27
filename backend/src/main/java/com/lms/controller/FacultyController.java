@@ -34,7 +34,7 @@ public class FacultyController {
     }
 
     @GetMapping("/admin/faculty")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<List<FacultyProfileResponse>> getAllFaculty(
             @RequestParam(value = "department", required = false) String department,
             @RequestParam(value = "search", required = false) String search) {
@@ -42,13 +42,13 @@ public class FacultyController {
     }
 
     @GetMapping("/admin/faculty/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<FacultyProfileResponse> getFacultyById(@PathVariable Long id) {
         return ResponseEntity.ok(facultyService.getFacultyById(id));
     }
 
     @PutMapping("/admin/faculty/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<FacultyProfileResponse> updateFacultyProfile(
             @PathVariable Long id,
             @RequestBody Map<String, Object> payload,
@@ -57,7 +57,7 @@ public class FacultyController {
     }
 
     @PutMapping("/admin/faculty/{id}/status")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<FacultyProfileResponse> updateFacultyStatus(
             @PathVariable Long id,
             @RequestBody Map<String, Object> payload,
@@ -71,13 +71,13 @@ public class FacultyController {
     }
 
     @GetMapping("/teacher/profile/stats")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<Map<String, Object>> getFacultyStats(@AuthenticationPrincipal UserDetails userDetails) {
         return ResponseEntity.ok(facultyService.getFacultyDashboardStats(userDetails.getUsername()));
     }
 
     @PostMapping(value = "/faculty/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<FacultyDocumentResponse> uploadFacultyDocument(
             @RequestParam("file") MultipartFile file,
             @RequestParam("documentType") String documentType,
@@ -88,13 +88,13 @@ public class FacultyController {
     }
 
     @GetMapping("/faculty/me")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<FacultyProfileResponse> getMyFacultyProfile(@AuthenticationPrincipal UserDetails userDetails) {
         return ResponseEntity.ok(facultyService.getMyProfile(userDetails.getUsername()));
     }
 
     @PutMapping("/faculty/me/profile")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<FacultyProfileResponse> updateMyFacultyProfile(
             @RequestBody Map<String, Object> payload,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -102,13 +102,13 @@ public class FacultyController {
     }
 
     @GetMapping("/faculty/documents")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<List<FacultyDocumentResponse>> getMyDocuments(@AuthenticationPrincipal UserDetails userDetails) {
         return ResponseEntity.ok(facultyService.getMyDocuments(userDetails.getUsername()));
     }
 
     @GetMapping("/admin/faculty/{id}/documents")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<List<FacultyDocumentResponse>> getFacultyDocumentsForAdmin(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -116,7 +116,7 @@ public class FacultyController {
     }
 
     @GetMapping("/faculty/documents/{id}/preview")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<Resource> previewDocument(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -135,7 +135,7 @@ public class FacultyController {
     }
 
     @GetMapping("/faculty/documents/{id}/download")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<Resource> downloadDocument(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -154,7 +154,7 @@ public class FacultyController {
     }
 
     @DeleteMapping("/faculty/documents/{id}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<MessageResponse> deleteDocument(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails userDetails) {

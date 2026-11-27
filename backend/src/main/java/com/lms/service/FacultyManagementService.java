@@ -86,9 +86,9 @@ public class FacultyManagementService {
     }
 
     public FacultyProfileResponse getMyProfile(String facultyEmail) {
-        User user = userRepository.findByEmail(facultyEmail)
+        User user = userRepository.findByLoginIdentifier(facultyEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Faculty profile not found"));
-        if (user.getRole() != Role.TEACHER && user.getRole() != Role.ADMIN) {
+        if (user.getRole() != Role.TEACHER && !user.isAdminOrSuperAdmin()) {
             throw new ForbiddenException("Only faculty members or administrators have faculty profiles");
         }
         return mapToProfileResponse(user);
@@ -96,7 +96,7 @@ public class FacultyManagementService {
 
     @Transactional
     public FacultyProfileResponse updateMyProfile(Map<String, Object> payload, String facultyEmail) {
-        User user = userRepository.findByEmail(facultyEmail)
+        User user = userRepository.findByLoginIdentifier(facultyEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Faculty profile not found"));
         return updateFacultyProfile(user.getId(), payload, facultyEmail);
     }
@@ -106,14 +106,14 @@ public class FacultyManagementService {
         User user = userRepository.findById(facultyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Faculty not found with id: " + facultyId));
 
-        User requester = userRepository.findByEmail(requesterEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + requesterEmail));
+        User requester = userRepository.findByLoginIdentifier(requesterEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + requesterEmail));
 
         if (user.getRole() != Role.TEACHER && !requester.getId().equals(user.getId())) {
             throw new BadRequestException("Target user is not a faculty member");
         }
 
-        if (requester.getRole() != Role.ADMIN && !requester.getId().equals(user.getId())) {
+        if (!requester.isAdminOrSuperAdmin() && !requester.getId().equals(user.getId())) {
             throw new ForbiddenException("Not authorized to update this faculty profile");
         }
 
@@ -157,10 +157,10 @@ public class FacultyManagementService {
 
     @Transactional
     public FacultyDocumentResponse uploadFacultyDocument(MultipartFile file, String documentType, String title, String facultyEmail) {
-        User faculty = userRepository.findByEmail(facultyEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + facultyEmail));
+        User faculty = userRepository.findByLoginIdentifier(facultyEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + facultyEmail));
 
-        if (faculty.getRole() != Role.TEACHER && faculty.getRole() != Role.ADMIN) {
+        if (faculty.getRole() != Role.TEACHER && !faculty.isAdminOrSuperAdmin()) {
             throw new ForbiddenException("Only faculty or administrators can upload faculty documents");
         }
 
@@ -187,9 +187,9 @@ public class FacultyManagementService {
     }
 
     public List<FacultyDocumentResponse> getMyDocuments(String facultyEmail) {
-        User requester = userRepository.findByEmail(facultyEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + facultyEmail));
-        if (requester.getRole() != Role.TEACHER && requester.getRole() != Role.ADMIN) {
+        User requester = userRepository.findByLoginIdentifier(facultyEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + facultyEmail));
+        if (requester.getRole() != Role.TEACHER && !requester.isAdminOrSuperAdmin()) {
             throw new ForbiddenException("You are not authorized to access faculty documents");
         }
         return facultyDocumentRepository.findByFacultyIdOrderByCreatedAtDesc(requester.getId()).stream()
@@ -198,10 +198,10 @@ public class FacultyManagementService {
     }
 
     public List<FacultyDocumentResponse> getFacultyDocuments(Long facultyId, String requesterEmail) {
-        User requester = userRepository.findByEmail(requesterEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + requesterEmail));
+        User requester = userRepository.findByLoginIdentifier(requesterEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + requesterEmail));
 
-        if (requester.getRole() != Role.ADMIN && !requester.getId().equals(facultyId)) {
+        if (!requester.isAdminOrSuperAdmin() && !requester.getId().equals(facultyId)) {
             throw new ForbiddenException("You are not authorized to view these private documents");
         }
 
@@ -214,10 +214,10 @@ public class FacultyManagementService {
         FacultyDocument doc = facultyDocumentRepository.findById(documentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found with id: " + documentId));
 
-        User requester = userRepository.findByEmail(requesterEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + requesterEmail));
+        User requester = userRepository.findByLoginIdentifier(requesterEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + requesterEmail));
 
-        if (requester.getRole() != Role.ADMIN && !requester.getId().equals(doc.getFaculty().getId())) {
+        if (!requester.isAdminOrSuperAdmin() && !requester.getId().equals(doc.getFaculty().getId())) {
             throw new ForbiddenException("You are not authorized to download this private document");
         }
 
@@ -228,10 +228,10 @@ public class FacultyManagementService {
         FacultyDocument doc = facultyDocumentRepository.findById(documentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found with id: " + documentId));
 
-        User requester = userRepository.findByEmail(requesterEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + requesterEmail));
+        User requester = userRepository.findByLoginIdentifier(requesterEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + requesterEmail));
 
-        if (requester.getRole() != Role.ADMIN && !requester.getId().equals(doc.getFaculty().getId())) {
+        if (!requester.isAdminOrSuperAdmin() && !requester.getId().equals(doc.getFaculty().getId())) {
             throw new ForbiddenException("You are not authorized to access this private document");
         }
 
@@ -243,10 +243,10 @@ public class FacultyManagementService {
         FacultyDocument doc = facultyDocumentRepository.findById(documentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found with id: " + documentId));
 
-        User requester = userRepository.findByEmail(requesterEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + requesterEmail));
+        User requester = userRepository.findByLoginIdentifier(requesterEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + requesterEmail));
 
-        if (requester.getRole() != Role.ADMIN && !requester.getId().equals(doc.getFaculty().getId())) {
+        if (!requester.isAdminOrSuperAdmin() && !requester.getId().equals(doc.getFaculty().getId())) {
             throw new ForbiddenException("You are not authorized to delete this document");
         }
 
@@ -256,8 +256,8 @@ public class FacultyManagementService {
     }
 
     public Map<String, Object> getFacultyDashboardStats(String facultyEmail) {
-        User faculty = userRepository.findByEmail(facultyEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + facultyEmail));
+        User faculty = userRepository.findByLoginIdentifier(facultyEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + facultyEmail));
 
         List<Course> courses = courseRepository.findByTeacherId(faculty.getId());
         int totalCourses = courses.size();
@@ -277,10 +277,12 @@ public class FacultyManagementService {
         FacultyProfileResponse res = new FacultyProfileResponse();
         res.setId(u.getId());
         res.setName(u.getName());
+        res.setMobileNumber(u.getMobileNumber());
+        res.setTeacherId(u.getDisplayId());
         res.setEmail(u.getEmail());
         res.setEmployeeId(u.getEmployeeId());
         res.setDepartment(u.getDepartment());
-        res.setPhone(u.getPhone());
+        res.setPhone(u.getPhone() != null ? u.getPhone() : u.getMobileNumber());
         res.setDesignation(u.getDesignation() != null ? u.getDesignation() : "Faculty Member");
         res.setQualification(u.getQualification());
         res.setSpecialization(u.getSpecialization());

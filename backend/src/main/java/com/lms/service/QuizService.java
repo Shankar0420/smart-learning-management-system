@@ -45,9 +45,9 @@ public class QuizService {
 
     public List<QuizResponse> getQuizzesByCourseId(Long courseId, String userEmail) {
         enrollmentService.checkStudentEnrollmentOrTeacherAdmin(courseId, userEmail);
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
-        boolean isTeacherOrAdmin = user.getRole() == Role.TEACHER || user.getRole() == Role.ADMIN;
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
+        boolean isTeacherOrAdmin = user.getRole() == Role.TEACHER || user.isAdminOrSuperAdmin();
         return quizRepository.findByCourseId(courseId).stream()
                 .filter(q -> isTeacherOrAdmin || (q.isActive() && q.isPublished()))
                 .map(q -> mapToResponse(q, isTeacherOrAdmin))
@@ -58,12 +58,12 @@ public class QuizService {
         Quiz quiz = quizRepository.findById(quizId)
                 .orElseThrow(() -> new ResourceNotFoundException("Quiz not found with id: " + quizId));
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         enrollmentService.checkStudentEnrollmentOrTeacherAdmin(quiz.getCourse().getId(), userEmail);
 
-        boolean isTeacherOrAdmin = user.getRole() == Role.TEACHER || user.getRole() == Role.ADMIN;
+        boolean isTeacherOrAdmin = user.getRole() == Role.TEACHER || user.isAdminOrSuperAdmin();
         if (!isTeacherOrAdmin && (!quiz.isActive() || !quiz.isPublished())) {
             throw new ForbiddenException("This quiz is not currently published for student access");
         }
@@ -146,10 +146,10 @@ public class QuizService {
         Quiz quiz = quizRepository.findById(quizId)
                 .orElseThrow(() -> new ResourceNotFoundException("Quiz not found with id: " + quizId));
 
-        User user = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User user = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
-        if (user.getRole() != Role.ADMIN && !quiz.getCourse().getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !quiz.getCourse().getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Only the course teacher can delete this quiz");
         }
 
@@ -173,10 +173,10 @@ public class QuizService {
         Quiz quiz = quizRepository.findById(quizId)
                 .orElseThrow(() -> new ResourceNotFoundException("Quiz not found with id: " + quizId));
 
-        User user = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User user = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
-        if (user.getRole() != Role.ADMIN && !quiz.getCourse().getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !quiz.getCourse().getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Only the course teacher can add questions to this quiz");
         }
 
@@ -221,10 +221,10 @@ public class QuizService {
         Quiz quiz = quizRepository.findById(quizId)
                 .orElseThrow(() -> new ResourceNotFoundException("Quiz not found with id: " + quizId));
 
-        User user = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User user = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
-        if (user.getRole() != Role.ADMIN && !quiz.getCourse().getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !quiz.getCourse().getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Only the course teacher can publish or unpublish this quiz");
         }
 
@@ -240,10 +240,10 @@ public class QuizService {
                 .orElseThrow(() -> new ResourceNotFoundException("Question not found with id: " + questionId));
 
         Quiz quiz = question.getQuiz();
-        User user = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + teacherEmail));
+        User user = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + teacherEmail));
 
-        if (user.getRole() != Role.ADMIN && !quiz.getCourse().getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !quiz.getCourse().getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("Only the course teacher can delete questions from this quiz");
         }
 
@@ -262,8 +262,8 @@ public class QuizService {
         Quiz quiz = quizRepository.findById(quizId)
                 .orElseThrow(() -> new ResourceNotFoundException("Quiz not found with id: " + quizId));
 
-        User student = userRepository.findByEmail(studentEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found with email: " + studentEmail));
+        User student = userRepository.findByLoginIdentifier(studentEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentEmail));
 
         if (student.getRole() != Role.STUDENT) {
             throw new ForbiddenException("Only students can submit quiz attempts");
@@ -366,8 +366,8 @@ public class QuizService {
         Quiz quiz = quizRepository.findById(quizId)
                 .orElseThrow(() -> new ResourceNotFoundException("Quiz not found with id: " + quizId));
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         enrollmentService.checkStudentEnrollmentOrTeacherAdmin(quiz.getCourse().getId(), userEmail);
 

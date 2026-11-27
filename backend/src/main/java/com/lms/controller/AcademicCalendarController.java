@@ -30,7 +30,7 @@ public class AcademicCalendarController {
     }
 
     @PostMapping("/events")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<CalendarEventResponse> createEvent(
             @Valid @RequestBody CalendarEventRequest request,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -39,7 +39,7 @@ public class AcademicCalendarController {
     }
 
     @DeleteMapping("/events/{id}")
-    @PreAuthorize("hasRole('TEACHER') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('TEACHER') or hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public ResponseEntity<MessageResponse> deleteEvent(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetails userDetails) {

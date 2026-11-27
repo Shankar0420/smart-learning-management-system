@@ -85,8 +85,8 @@ public class AttendanceService {
     @Transactional(readOnly = true)
     public List<AttendanceSessionResponse> getCourseSessions(Long courseId, String userEmail) {
         enrollmentService.checkStudentEnrollmentOrTeacherAdmin(courseId, userEmail);
-        User requester = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User requester = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
         Long filterStudentId = requester.getRole() == Role.STUDENT ? requester.getId() : null;
 
         int totalEnrolled = enrollmentRepository.countByCourseIdAndStatus(courseId, EnrollmentStatus.ACTIVE);
@@ -126,8 +126,8 @@ public class AttendanceService {
 
     @Transactional(readOnly = true)
     public StudentAttendanceSummaryResponse getStudentAttendanceSummary(String studentEmail) {
-        User student = userRepository.findByEmail(studentEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found with email: " + studentEmail));
+        User student = userRepository.findByLoginIdentifier(studentEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + studentEmail));
 
         long totalClasses = recordRepository.countByStudentId(student.getId());
         long presentClasses = recordRepository.countByStudentIdAndStatus(student.getId(), AttendanceStatus.PRESENT);
@@ -191,8 +191,8 @@ public class AttendanceService {
                     r.getId(),
                     r.getStudent().getId(),
                     r.getStudent().getName(),
-                    r.getStudent().getEmail(),
-                    r.getStudent().getProfessionalId(),
+                    r.getStudent().getEmail() != null ? r.getStudent().getEmail() : r.getStudent().getMobileNumber(),
+                    r.getStudent().getDisplayId(),
                     r.getStatus(),
                     r.getRemarks(),
                     r.getMarkedAt()

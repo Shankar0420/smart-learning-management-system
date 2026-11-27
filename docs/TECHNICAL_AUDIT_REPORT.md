@@ -50,3 +50,12 @@ Every defect uncovered during static review, automated testing, direct JDBC prob
 - Fixed certificate course list & generation endpoint in `frontend/js/student/grades.js` and discussion field mapping in `frontend/js/student/learning.js`.
 - Fixed teacher profile/document API calls to `/api/faculty/me` and `/api/faculty/documents` in `frontend/js/teacher/profile.js`.
 - Fixed `clearAuthState()` and `401` blob handling in `frontend/js/auth.js` & `frontend/js/api.js`, and synchronized `frontend/public/`.
+
+---
+
+## 4. LMS 3.0 Architecture & Reliability Enhancements (`2026-11-27`)
+- Upgraded authentication from email+password to **10-digit mobile number + password** (`MobileNumberUtils`, nullable `email`, JWT `sub = mobileNumber`, `Student ID` / `Teacher ID = mobileNumber`).
+- Added single protected `Role.SUPER_ADMIN` (`9905340058` via `SUPER_ADMIN_MOBILE`, `users.super_admin_singleton`, `SuperAdminBootstrapRunner`, permanent setup lock on `/api/auth/super-admin/setup`).
+- Fixed `LazyInitializationException` caught during testing on `/api/admin/users` and `/api/admin/registrations` by adding `@Transactional(readOnly = true)` at class level on [`UserService`](file:///Users/shankarchaudhary/Desktop/LMS/backend/src/main/java/com/lms/service/UserService.java) (ensuring lazy `approvedBy` proxy resolution succeeds cleanly).
+- Redirected test file uploads in `backend/src/test/resources/application.properties` to `${java.io.tmpdir}/lms-test-uploads` so test runs keep `backend/uploads/` clean (`0` stray test files).
+- Latest verified counts: `190` main Java files (`28` services, `23` controllers, `61` DTOs), `84/84` backend tests across `16` suites, `8/8` frontend Node tests, `28` Vite-built pages, `28` tables / `42` FKs in MariaDB `lms_db` (`users = 0`).

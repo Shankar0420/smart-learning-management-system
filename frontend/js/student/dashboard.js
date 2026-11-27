@@ -34,10 +34,10 @@ async function loadStudentDashboard() {
     const data = await window.api.get("/api/student/dashboard");
     const user = window.auth.getCurrentUser();
 
-    // Display Student ID & Welcome
-    const profId = data.professionalId || (user && user.professionalId);
-    const userName = (user && user.name) || "Student";
-    const idBadge = profId ? ` <span class="badge badge-info" style="font-size: 0.85rem; vertical-align: middle;">${profId}</span>` : "";
+    // Display Student ID (Mobile Number) & Welcome
+    const profId = data.studentId || data.mobileNumber || data.professionalId || (user && (user.studentId || user.mobileNumber || user.professionalId));
+    const userName = (user && (user.name || user.mobileNumber)) || "Student";
+    const idBadge = profId ? ` <span class="badge badge-info tabular-nums" style="font-size: 0.85rem; vertical-align: middle;">Student ID: ${window.common.escapeHTML(profId)}</span>` : "";
     document.getElementById("welcome-heading").innerHTML = `Welcome back, ${window.common.escapeHTML(userName)}!${idBadge}`;
 
     // Populate Statistics from Backend

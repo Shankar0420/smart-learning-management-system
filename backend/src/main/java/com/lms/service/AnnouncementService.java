@@ -46,8 +46,8 @@ public class AnnouncementService {
 
     @Transactional
     public AnnouncementResponse createAnnouncement(AnnouncementRequest request, String authorEmail) {
-        User author = userRepository.findByEmail(authorEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Author not found with email: " + authorEmail));
+        User author = userRepository.findByLoginIdentifier(authorEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Author not found: " + authorEmail));
 
         Course course = null;
         if (request.getCourseId() != null) {
@@ -58,8 +58,8 @@ public class AnnouncementService {
                 throw new ForbiddenException("You are not authorized to post announcements for this course");
             }
         } else {
-            // University-wide announcement requires ADMIN
-            if (author.getRole() != Role.ADMIN) {
+            // University-wide announcement requires SUPER_ADMIN or ADMIN
+            if (!author.isAdminOrSuperAdmin()) {
                 throw new ForbiddenException("Only Administrators can post university-wide announcements");
             }
         }
@@ -83,10 +83,10 @@ public class AnnouncementService {
 
     @Transactional(readOnly = true)
     public List<AnnouncementResponse> getAnnouncementsForUser(String userEmail) {
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
-        if (user.getRole() == Role.ADMIN) {
+        if (user.isAdminOrSuperAdmin()) {
             return announcementRepository.findAllByOrderByCreatedAtDesc().stream()
                     .map(this::mapToResponse)
                     .collect(Collectors.toList());
@@ -131,10 +131,10 @@ public class AnnouncementService {
         Announcement announcement = announcementRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Announcement not found with id: " + id));
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
-        if (user.getRole() != Role.ADMIN && !announcement.getAuthor().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !announcement.getAuthor().getId().equals(user.getId())) {
             throw new ForbiddenException("You are not authorized to delete this announcement");
         }
 

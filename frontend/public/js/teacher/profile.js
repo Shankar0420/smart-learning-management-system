@@ -34,13 +34,16 @@ async function loadFacultyProfile() {
 
   if (user) {
     const name = user.name || "Faculty Member";
-    const email = user.email || "faculty@galgotiasuniversity.edu.in";
+    const email = user.email || "Not provided";
+    const mobile = user.mobileNumber || user.teacherId || "-";
     const status = user.status || "ACTIVE";
-    const profId = user.professionalId || "Assigned on Approval";
+    const profId = user.teacherId || user.mobileNumber || user.professionalId || "Assigned on Approval";
     const empId = user.employeeId || "N/A";
 
     document.getElementById("teacher-profile-name").innerText = name;
     document.getElementById("teacher-profile-email").innerText = email;
+    const mobileEl = document.getElementById("teacher-profile-mobile");
+    if (mobileEl) mobileEl.innerText = mobile;
     document.getElementById("teacher-profile-status").innerText = status;
     document.getElementById("teacher-profile-avatar").innerText = name.charAt(0).toUpperCase();
 

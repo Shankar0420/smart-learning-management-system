@@ -2,6 +2,7 @@
 *.log
 *.sql.bak
 backend/database/backup_*.sql
+backups/
 
 # System files
 .DS_Store

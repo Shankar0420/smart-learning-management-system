@@ -43,20 +43,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
-            String email = claims.getSubject();
+            String loginSubject = claims.getSubject();
             String tokenId = claims.getId();
             Object versionClaim = claims.get("tokenVersion");
             Integer tokenVersion = (versionClaim instanceof Number) ? ((Number) versionClaim).intValue() : null;
 
             // Server-side revocation check: persistent revoked_tokens table AND active/approved/tokenVersion
-            if (userDetailsService.isTokenRevoked(email, tokenVersion, tokenId, token)) {
+            if (userDetailsService.isTokenRevoked(loginSubject, tokenVersion, tokenId, token)) {
                 SecurityContextHolder.clearContext();
                 filterChain.doFilter(request, response);
                 return;
             }
 
             try {
-                UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+                UserDetails userDetails = userDetailsService.loadUserByUsername(loginSubject);
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

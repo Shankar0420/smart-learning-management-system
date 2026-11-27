@@ -24,8 +24,8 @@ public class GradeService {
     }
 
     public List<GradeResponse> getGradesForUser(String userEmail) {
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
         List<Grade> grades;
         if (user.getRole() == Role.STUDENT) {

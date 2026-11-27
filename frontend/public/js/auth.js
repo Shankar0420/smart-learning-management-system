@@ -36,12 +36,33 @@ function isAuthenticated() {
 }
 
 /**
- * Check if the authenticated user has a specific role
+ * Check if the authenticated user has a specific role (or any role in an array).
+ * Note: SUPER_ADMIN implicitly satisfies "ADMIN" UI gate checks alongside explicit "SUPER_ADMIN".
  */
 function hasRole(role) {
   const user = getCurrentUser();
-  if (!user || !user.role) return false;
-  return user.role.toUpperCase() === role.toUpperCase();
+  if (!user || !user.role || !role) return false;
+  const userRole = user.role.toUpperCase();
+
+  const matches = (target) => {
+    const normalized = String(target || "").toUpperCase();
+    if (!normalized) return false;
+    if (userRole === normalized) return true;
+    return normalized === "ADMIN" && userRole === "SUPER_ADMIN";
+  };
+
+  if (Array.isArray(role)) {
+    return role.some(matches);
+  }
+  return matches(role);
+}
+
+/**
+ * Returns true if the signed-in user is the exclusive SUPER_ADMIN
+ */
+function isSuperAdmin() {
+  const user = getCurrentUser();
+  return Boolean(user && user.role && user.role.toUpperCase() === "SUPER_ADMIN");
 }
 
 /**
@@ -50,6 +71,7 @@ function hasRole(role) {
 function getRoleDashboard(role) {
   const normalized = (role || "").toUpperCase();
   switch (normalized) {
+    case "SUPER_ADMIN":
     case "ADMIN":
       return "/admin/dashboard.html";
     case "TEACHER":
@@ -61,11 +83,8 @@ function getRoleDashboard(role) {
 }
 
 /**
- * Saves authentication response from Spring Boot backend.
- * Adapts to various standard backend response structures:
- * { token, user: { role, name, email, id } } OR
- * { token, role, email, name, id } OR
- * { accessToken, role, email, ... }
+ * Saves authentication response from Spring Boot backend (LMS 3.0 mobile-first schema).
+ * Handles nullable optional email and stores mobileNumber + display studentId/teacherId.
  */
 function saveAuth(authResponse) {
   if (!authResponse) return false;
@@ -73,23 +92,34 @@ function saveAuth(authResponse) {
   let token = authResponse.token || authResponse.accessToken || authResponse.jwt;
   let user = authResponse.user;
 
-  if (!user && (authResponse.role || authResponse.email)) {
+  if (!user && (authResponse.role || authResponse.mobileNumber || authResponse.email)) {
+    const normalizedRole = (authResponse.role || "STUDENT").toUpperCase();
+    const fallbackName = authResponse.mobileNumber || (authResponse.email ? authResponse.email.split("@")[0] : "User");
     user = {
       id: authResponse.id || authResponse.userId,
-      name: authResponse.name || authResponse.fullName || authResponse.username || authResponse.email.split("@")[0],
-      email: authResponse.email,
-      role: (authResponse.role || "STUDENT").toUpperCase(),
-      professionalId: authResponse.professionalId || null,
+      name: authResponse.name || authResponse.fullName || authResponse.username || fallbackName,
+      mobileNumber: authResponse.mobileNumber || null,
+      email: authResponse.email || null,
+      role: normalizedRole,
+      professionalId: authResponse.professionalId || authResponse.mobileNumber || null,
+      studentId: authResponse.studentId || (normalizedRole === "STUDENT" ? authResponse.mobileNumber || null : null),
+      teacherId: authResponse.teacherId || (normalizedRole === "TEACHER" ? authResponse.mobileNumber || null : null),
       enrollmentNumber: authResponse.enrollmentNumber || null,
       employeeId: authResponse.employeeId || null,
+      approvalStatus: authResponse.approvalStatus || "APPROVED",
       status: authResponse.status || "ACTIVE",
       createdAt: authResponse.createdAt || authResponse.createdDate
     };
   } else if (user) {
     user.role = (user.role || "STUDENT").toUpperCase();
+    if (authResponse.mobileNumber) user.mobileNumber = authResponse.mobileNumber;
+    if (authResponse.email !== undefined) user.email = authResponse.email;
     if (authResponse.professionalId) user.professionalId = authResponse.professionalId;
+    if (authResponse.studentId) user.studentId = authResponse.studentId;
+    if (authResponse.teacherId) user.teacherId = authResponse.teacherId;
     if (authResponse.enrollmentNumber) user.enrollmentNumber = authResponse.enrollmentNumber;
     if (authResponse.employeeId) user.employeeId = authResponse.employeeId;
+    if (authResponse.approvalStatus) user.approvalStatus = authResponse.approvalStatus;
   }
 
   if (token) {
@@ -143,12 +173,17 @@ async function logout() {
 
 /**
  * Enforces authentication on protected pages.
- * Redirects to login if user is not authenticated.
+ * Redirects to login if user is not authenticated, or dashboard if optional allowedRoles mismatches.
  */
-function requireAuth() {
+function requireAuth(allowedRoles = null) {
   if (!isAuthenticated()) {
     const returnUrl = encodeURIComponent(window.location.pathname + window.location.search);
     window.location.href = `/pages/login.html?returnUrl=${returnUrl}`;
+    return false;
+  }
+  if (allowedRoles && !hasRole(allowedRoles)) {
+    const user = getCurrentUser();
+    window.location.href = getRoleDashboard(user ? user.role : null);
     return false;
   }
   return true;
@@ -177,6 +212,7 @@ const authExports = {
   getCurrentUser,
   isAuthenticated,
   hasRole,
+  isSuperAdmin,
   getRoleDashboard,
   saveAuth,
   clearAuthState,

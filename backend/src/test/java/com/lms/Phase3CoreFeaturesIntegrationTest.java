@@ -39,15 +39,18 @@ public class Phase3CoreFeaturesIntegrationTest {
     @Autowired
     private PasswordResetTokenRepository passwordResetTokenRepository;
 
+    @org.springframework.beans.factory.annotation.Value("${app.seed.admin-password}")
+    private String adminPassword;
+
     @org.springframework.beans.factory.annotation.Value("${app.seed.teacher-password}")
     private String teacherPassword;
 
     @org.springframework.beans.factory.annotation.Value("${app.seed.student-password}")
     private String studentPassword;
 
-    private String loginAndGetToken(String email, String password) throws Exception {
+    private String loginAndGetToken(String mobileNumber, String password) throws Exception {
         LoginRequest req = new LoginRequest();
-        req.setEmail(email);
+        req.setMobileNumber(mobileNumber);
         req.setPassword(password);
 
         MvcResult result = mockMvc.perform(post("/api/auth/login")
@@ -62,8 +65,8 @@ public class Phase3CoreFeaturesIntegrationTest {
 
     @Test
     void testStudyMaterialUploadDownloadAndDelete() throws Exception {
-        String teacherToken = loginAndGetToken("teacher@lms.com", teacherPassword);
-        String studentToken = loginAndGetToken("student1@lms.com", studentPassword);
+        String teacherToken = loginAndGetToken("9123456780", teacherPassword);
+        String studentToken = loginAndGetToken("9876543210", studentPassword);
 
         // 1. Teacher uploads PDF study material to course 1
         MockMultipartFile pdfFile = new MockMultipartFile(
@@ -113,8 +116,8 @@ public class Phase3CoreFeaturesIntegrationTest {
 
     @Test
     void testQuizCreationTrueFalseAndMCQWithPublishAndAttempt() throws Exception {
-        String teacherToken = loginAndGetToken("teacher@lms.com", teacherPassword);
-        String studentToken = loginAndGetToken("student1@lms.com", studentPassword);
+        String teacherToken = loginAndGetToken("9123456780", teacherPassword);
+        String studentToken = loginAndGetToken("9876543210", studentPassword);
 
         // 1. Teacher creates a Quiz in Course 1
         QuizRequest quizReq = new QuizRequest();
@@ -229,8 +232,8 @@ public class Phase3CoreFeaturesIntegrationTest {
 
     @Test
     void testAssignmentWithSupportingDocAndStudentFileUpload() throws Exception {
-        String teacherToken = loginAndGetToken("teacher@lms.com", teacherPassword);
-        String studentToken = loginAndGetToken("student1@lms.com", studentPassword);
+        String teacherToken = loginAndGetToken("9123456780", teacherPassword);
+        String studentToken = loginAndGetToken("9876543210", studentPassword);
 
         // 1. Teacher creates assignment with attachment
         MockMultipartFile assignmentDoc = new MockMultipartFile(
@@ -296,24 +299,39 @@ public class Phase3CoreFeaturesIntegrationTest {
 
     @Test
     void testPasswordResetFlowWithTokenInvalidation() throws Exception {
-        String email = "student2@lms.com";
+        String mobile = "9876543211";
+        String superAdminToken = loginAndGetToken("9905340058", adminPassword);
 
-        // 1. Request forgot password
-        ForgotPasswordRequest forgotReq = new ForgotPasswordRequest(email);
+        // 1. Request manual forgot password recovery
+        ForgotPasswordRequest forgotReq = new ForgotPasswordRequest(mobile);
         mockMvc.perform(post("/api/auth/forgot-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(forgotReq)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").isNotEmpty());
 
-        // 2. Retrieve generated token from test repository
-        var user = userRepository.findByEmail(email).orElseThrow();
-        var tokens = passwordResetTokenRepository.findAll().stream()
-                .filter(t -> t.getUser().getId().equals(user.getId()) && !t.isUsed())
-                .toList();
+        // 2. Super Admin lists pending password recovery requests and approves one
+        MvcResult queueRes = mockMvc.perform(get("/api/admin/password-recovery")
+                        .header("Authorization", "Bearer " + superAdminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode queueArr = objectMapper.readTree(queueRes.getResponse().getContentAsString());
+        long recoveryId = -1;
+        for (JsonNode n : queueArr) {
+            if (mobile.equals(n.path("mobileNumber").asText()) && "PENDING_VERIFICATION".equals(n.path("status").asText())) {
+                recoveryId = n.get("id").asLong();
+                break;
+            }
+        }
+        assertTrue(recoveryId > 0, "Pending recovery request should appear in Super Admin queue");
 
-        assertFalse(tokens.isEmpty(), "Password reset token should be generated");
-        String resetToken = tokens.get(0).getToken();
+        MvcResult approveRes = mockMvc.perform(post("/api/admin/password-recovery/" + recoveryId + "/approve")
+                        .header("Authorization", "Bearer " + superAdminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.oneTimeResetCode").isNotEmpty())
+                .andReturn();
+        String resetToken = objectMapper.readTree(approveRes.getResponse().getContentAsString())
+                .get("oneTimeResetCode").asText();
 
         // 3. Verify token endpoint returns valid=true
         mockMvc.perform(get("/api/auth/verify-reset-token")
@@ -324,6 +342,8 @@ public class Phase3CoreFeaturesIntegrationTest {
         // 4. Reset password
         String newPassword = "NewSecurePassword123!";
         ResetPasswordRequest resetReq = new ResetPasswordRequest(resetToken, newPassword);
+        resetReq.setMobileNumber(mobile);
+        resetReq.setConfirmPassword(newPassword);
         mockMvc.perform(post("/api/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(resetReq)))
@@ -338,7 +358,7 @@ public class Phase3CoreFeaturesIntegrationTest {
 
         // 6. Login with old password fails
         LoginRequest oldLogin = new LoginRequest();
-        oldLogin.setEmail(email);
+        oldLogin.setMobileNumber(mobile);
         oldLogin.setPassword(studentPassword);
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -347,7 +367,7 @@ public class Phase3CoreFeaturesIntegrationTest {
 
         // 7. Login with new password succeeds
         LoginRequest newLogin = new LoginRequest();
-        newLogin.setEmail(email);
+        newLogin.setMobileNumber(mobile);
         newLogin.setPassword(newPassword);
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -358,12 +378,13 @@ public class Phase3CoreFeaturesIntegrationTest {
 
     @Test
     void testStudentDashboardEnhancedMetrics() throws Exception {
-        String studentToken = loginAndGetToken("student1@lms.com", studentPassword);
+        String studentToken = loginAndGetToken("9876543210", studentPassword);
 
         mockMvc.perform(get("/api/student/dashboard")
                         .header("Authorization", "Bearer " + studentToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.professionalId").value("GUL-STU-2026-001"))
+                .andExpect(jsonPath("$.professionalId").value("9876543210"))
+                .andExpect(jsonPath("$.studentId").value("9876543210"))
                 .andExpect(jsonPath("$.totalEnrolledCourses").isNumber())
                 .andExpect(jsonPath("$.availableMaterialsCount").isNumber())
                 .andExpect(jsonPath("$.publishedQuizzesCount").isNumber())

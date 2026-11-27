@@ -1,62 +1,49 @@
-# Galgotias LMS — Backend Service
+# Galgotias LMS 3.0 — Backend Service
 
-Spring Boot 3.2.5 / Java 17 REST API powering authentication, academic workflows, faculty document vaults, assessments, analytics, and persistent JWT revocation.
+Spring Boot 3.2.5 / Java 17 REST API powering 10-digit mobile authentication, exclusive protected Super Administrator governance, registration approval workflows, 20-module Control Center APIs, faculty vaults, assessments, analytics, and persistent JWT revocation.
 
 ---
 
 ## Tech Stack & Module Breakdown
 
 - **Runtime**: Java 17, Spring Boot `3.2.5`, Spring Web, Spring Data JPA (Hibernate `6.4.4.Final`), Spring Security, Bean Validation
-- **Auth**: `io.jsonwebtoken:jjwt` `0.12.5` (HS256 signed JWTs + DB-backed revocation in `revoked_tokens`)
+- **Auth**: `io.jsonwebtoken:jjwt` `0.12.5` (HS256 signed JWTs with `sub=mobileNumber`, `jti`, `iss`, `tokenVersion`, `rememberMe` TTL, plus DB revocation in `revoked_tokens`)
 - **Database Drivers**: MariaDB Connector/J (`runtime`) and H2 (`test`)
-- **Codebase Footprint**:
+- **Codebase Footprint (`190` main Java files)**:
   - `23` REST Controllers (`com.lms.controller`)
-  - `26` Service classes (`com.lms.service`)
+  - `28` Service classes (`com.lms.service`) including `AdminControlCenterService`, `LoginAttemptMonitorService`, `PasswordResetService`, `UserService`, `AuthService`
   - `28` JPA Repositories (`com.lms.repository`)
-  - `32` Entities & Enums (`com.lms.entity` — 28 relational tables + 4 enums)
-  - `57` DTOs (`com.lms.dto`)
+  - `32` Entities & Enums (`com.lms.entity` — `28` tables + `4` enums including `Role.SUPER_ADMIN`)
+  - `61` DTOs (`com.lms.dto`)
   - `6` Security classes (`com.lms.security`)
+  - `4` Configuration classes (`com.lms.config`) including `SecurityPropertiesValidator` & `SuperAdminBootstrapRunner`
+  - `6` Exception classes (`com.lms.exception`), `1` `MobileNumberUtils` (`com.lms.util`), `1` `LmsApplication`
 
 ---
 
-## Configuration & Startup Fail-Fast Validation
+## Startup Security & Super Admin Bootstrap
 
-Configuration templates live at:
-- `backend/.env.example`
-- `backend/src/main/resources/application.properties.example`
-
-`SecurityPropertiesValidator` implements `BeanFactoryPostProcessor`, `EnvironmentAware`, and `PriorityOrdered` (`Ordered.HIGHEST_PRECEDENCE`). It validates `app.jwt.secret` (`${JWT_SECRET:}` / `${JWT_SECRET}`) **before** HikariCP, Hibernate `EntityManagerFactory`, or embedded Tomcat initialize:
-- Rejects missing, empty, or whitespace-only `JWT_SECRET`
-- Enforces `>= 32` UTF-8 bytes (256 bits) and minimum character entropy for HS256 signing
-- Rejects placeholder strings (such as `REPLACE_WITH_A_SECURE_RANDOM_SECRET` or `<...>`) and known weak/default secrets without logging secret values
-
-### Aiven Cloud & Local MariaDB Support
-
-`AivenSslInitializer` (`EnvironmentPostProcessor` & `ApplicationContextInitializer`) extracts `classpath:/aiven-ca.pem` onto the filesystem and rewrites `serverSslCert=classpath...` references in `spring.datasource.url` so MariaDB Connector/J works cleanly from executable JARs.
+1. [`SecurityPropertiesValidator`](file:///Users/shankarchaudhary/Desktop/LMS/backend/src/main/java/com/lms/config/SecurityPropertiesValidator.java) (`BeanFactoryPostProcessor`, `Ordered.HIGHEST_PRECEDENCE`) validates `JWT_SECRET`, `SUPER_ADMIN_MOBILE` (`app.super-admin.mobile`, 10-digit validation), and any supplied `SUPER_ADMIN_INITIAL_PASSWORD` (`>= 8` chars) **before** HikariCP or Hibernate initialize.
+2. [`SuperAdminBootstrapRunner`](file:///Users/shankarchaudhary/Desktop/LMS/backend/src/main/java/com/lms/config/SuperAdminBootstrapRunner.java) provisions the `SUPER_ADMIN` only if zero `SUPER_ADMIN` accounts exist **and** `SUPER_ADMIN_INITIAL_PASSWORD` is explicitly configured; otherwise it logs that manual one-time setup via `/pages/register-admin.html` is active.
+3. [`AivenSslInitializer`](file:///Users/shankarchaudhary/Desktop/LMS/backend/src/main/java/com/lms/config/AivenSslInitializer.java) normalizes `classpath:/aiven-ca.pem` for packaged JAR execution against SSL-enabled MariaDB instances.
 
 ---
 
-## Database Schema & Migrations
+## Database Schema, Migrations & Reset Scripts
 
-Non-destructive incremental migrations are located in `backend/database/migrations/`:
+Incremental SQL migrations live in [`backend/database/migrations/`](file:///Users/shankarchaudhary/Desktop/LMS/backend/database/migrations/):
 
-| Migration | Purpose |
+| Artifact | Purpose |
 | --- | --- |
-| `V2__phase2_professional_ids_and_token_revocation.sql` | Professional/employee ID sequences & `token_version` user column |
-| `V3__phase3_study_materials_and_features.sql` | Study materials, bookmarks, and core phase-3 tables |
-| `V4__university_platform_enhancement.sql` | Announcements, audit logs, certificates, and university workflows |
-| `V5__complete_university_feature_upgrade.sql` | Attendance sessions/records, faculty documents, calendar events, quizzes |
-| `V6__jwt_revocation_and_security_hardening.sql` | Creates `revoked_tokens` (`token_id`, `token_hash`, `user_id` FK -> `users.id`) |
+| `V2` – `V5` | Core academic tables, professional ID sequence table (`id_sequences`), attendance, faculty docs, calendar, quizzes |
+| `V6__jwt_revocation_and_security_hardening.sql` | Creates `revoked_tokens` (`token_id`, `token_hash`, `fk_revoked_token_user`) |
 | `V7__quiz_attempt_unique_constraint.sql` | Adds `UNIQUE KEY uk_quiz_student (quiz_id, student_id)` on `quiz_attempts` |
-
-Hibernate schema alignment note:
-- `AttendanceRecord.status` carries `@JdbcTypeCode(SqlTypes.VARCHAR)` alongside `@Enumerated(EnumType.STRING)` and `@Column(length = 20)` so Hibernate 6 `ddl-auto=validate` matches the existing `varchar(20)` column in `lms_db` (while `users.role`, `users.approval_status`, and `enrollments.status` remain native `ENUM` columns).
+| `V8__lms_3_0_mobile_auth_and_super_admin.sql` | Extends `users.role` to `ENUM('SUPER_ADMIN','ADMIN','TEACHER','STUDENT')`, makes `users.email` nullable, enforces `mobile_number VARCHAR(10) NOT NULL UNIQUE` & `super_admin_singleton INT NULL UNIQUE`, adds student academic columns, approval audit columns, manual recovery fields on `password_reset_tokens` (`token_hash`, `status`, `requested_ip`, `approved_by`, `rejection_reason`), and `audit_logs.actor_mobile` |
+| `reset_lms_3_0_dry_run.sql` / `reset_lms_3_0.sql` | FK-ordered transactional reset scripts (already executed cleanly against live `lms_db` with backups stored in gitignored `backups/`) |
 
 ---
 
-## Running & Building
-
-From the repository root (or inside `backend/` omitting `-f backend/pom.xml`):
+## Running & Packaging
 
 ```bash
 export JAVA_HOME=/opt/homebrew/opt/openjdk@17
@@ -64,24 +51,24 @@ export JWT_SECRET="$(openssl rand -base64 32)"
 export DB_URL="jdbc:mariadb://localhost:3306/lms_db?useSSL=false&allowPublicKeyRetrieval=true"
 export DB_USERNAME="root"
 export DB_PASSWORD=""
+export SUPER_ADMIN_MOBILE="9905340058"
 
-# Development run (or use ../start-backend.sh to auto-load a gitignored .env)
+# Development launch (or ../start-backend.sh)
 mvn -f backend/pom.xml spring-boot:run
 
-# Production-strict schema validation run using packaged JAR
-mvn -f backend/pom.xml clean package
+# Run all 16 JUnit test suites (84 tests) & package executable JAR
+mvn -f backend/pom.xml clean test package
+
+# Strict Hibernate 6 schema validation launch
 HIBERNATE_DDL_AUTO=validate java -jar backend/target/lms-backend-1.0.0.jar
 ```
 
-*(In sandboxed/offline environments, pass `-o -Daether.syncContext.named.factory=noop` to `mvn`.)*
+*(In offline/sandboxed environments, add `-o -Daether.syncContext.named.factory=noop` to `mvn`.)*
 
 ---
 
-## Testing & Direct JDBC Verification
+## Testing Verification
 
-```bash
-JAVA_HOME=/opt/homebrew/opt/openjdk@17 mvn -f backend/pom.xml test
-```
-
-- **15 JUnit 5 / Spring MockMvc suites** (`79` test cases) covering auth, expired JWT rejection, registration approval, JWT revocation, password reset invalidation, IDOR/ownership boundaries, quiz schedule/concurrency/negative marking, assignment grading locks/deadlines, MIME/payload/path traversal blocking, Aiven SSL initialization, and H2 direct JDBC rollback (`JdbcSecurityVerificationTest`).
-- **Live MariaDB Direct JDBC Verifier**: `com.lms.MariaDbDirectJdbcVerifier` connects directly to `lms_db` via `DriverManager` to verify existing user integrity, transactional rollback on `revoked_tokens`, and foreign-key enforcement (`fk_revoked_token_user`).
+- **JUnit 5 / Spring MockMvc / H2 Suite**: `16` test classes, **`84` tests passing (`0` failures, `0` errors, `0` skipped)** — including [`Lms30MobileAndSuperAdminAcceptanceTest`](file:///Users/shankarchaudhary/Desktop/LMS/backend/src/test/java/com/lms/Lms30MobileAndSuperAdminAcceptanceTest.java) validating zero-user initial state, unauthorized mobile rejection, concurrent 2-thread setup lock, nullable email support, approval/rejection workflows, failed-login alerting, manual password recovery, and Control Center endpoints.
+- **Test Upload Isolation**: [`backend/src/test/resources/application.properties`](file:///Users/shankarchaudhary/Desktop/LMS/backend/src/test/resources/application.properties) routes test uploads to `${java.io.tmpdir}/lms-test-uploads`, keeping `backend/uploads/` clean.
+- **Live MariaDB Direct JDBC & E2E**: Verified directly against MariaDB `26.7.0` (`lms_db` and disposable `lms_db_e2e_verify` clone) including restart persistence, SQL `UNIQUE` constraints (`mobile_number`, `super_admin_singleton`), `HIBERNATE_DDL_AUTO=validate`, and `0`-user post-reset readiness.

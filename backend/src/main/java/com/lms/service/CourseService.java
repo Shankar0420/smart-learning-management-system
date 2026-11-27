@@ -36,7 +36,10 @@ public class CourseService {
     private final AssignmentSubmissionRepository assignmentSubmissionRepository;
     private final GradeRepository gradeRepository;
     private final LessonProgressRepository lessonProgressRepository;
+    private final NotificationService notificationService;
+    private final AuditLogService auditLogService;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public CourseService(CourseRepository courseRepository,
                          UserRepository userRepository,
                          ModuleRepository moduleRepository,
@@ -49,7 +52,9 @@ public class CourseService {
                          AssignmentRepository assignmentRepository,
                          AssignmentSubmissionRepository assignmentSubmissionRepository,
                          GradeRepository gradeRepository,
-                         LessonProgressRepository lessonProgressRepository) {
+                         LessonProgressRepository lessonProgressRepository,
+                         NotificationService notificationService,
+                         AuditLogService auditLogService) {
         this.courseRepository = courseRepository;
         this.userRepository = userRepository;
         this.moduleRepository = moduleRepository;
@@ -63,6 +68,8 @@ public class CourseService {
         this.assignmentSubmissionRepository = assignmentSubmissionRepository;
         this.gradeRepository = gradeRepository;
         this.lessonProgressRepository = lessonProgressRepository;
+        this.notificationService = notificationService;
+        this.auditLogService = auditLogService;
     }
 
     public List<CourseResponse> getAllActiveCourses() {
@@ -88,10 +95,10 @@ public class CourseService {
             if (requesterEmail == null) {
                 throw new ForbiddenException("This course is not publicly available");
             }
-            User user = userRepository.findByEmail(requesterEmail)
+            User user = userRepository.findByLoginIdentifier(requesterEmail)
                     .orElseThrow(() -> new ForbiddenException("This course is not available"));
             boolean isOwner = course.getTeacher() != null && course.getTeacher().getId().equals(user.getId());
-            if (user.getRole() != Role.ADMIN && !isOwner) {
+            if (!user.isAdminOrSuperAdmin() && !isOwner) {
                 throw new ForbiddenException("This course is not currently active");
             }
         }
@@ -104,8 +111,8 @@ public class CourseService {
     }
 
     public List<CourseResponse> getCoursesByTeacher(String teacherEmail) {
-        User teacher = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Teacher not found with email: " + teacherEmail));
+        User teacher = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Teacher not found: " + teacherEmail));
         return courseRepository.findByTeacher(teacher).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
@@ -113,10 +120,10 @@ public class CourseService {
 
     @Transactional
     public CourseResponse createCourse(CourseRequest request, String teacherEmail) {
-        User teacher = userRepository.findByEmail(teacherEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("Teacher not found with email: " + teacherEmail));
+        User teacher = userRepository.findByLoginIdentifier(teacherEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Teacher not found: " + teacherEmail));
 
-        if (teacher.getRole() != Role.TEACHER && teacher.getRole() != Role.ADMIN) {
+        if (teacher.getRole() != Role.TEACHER && !teacher.isAdminOrSuperAdmin()) {
             throw new ForbiddenException("Only teachers can create courses");
         }
 
@@ -127,6 +134,14 @@ public class CourseService {
         course.setActive(true);
 
         Course saved = courseRepository.save(course);
+        notificationService.notifySuperAdmin(
+                "New Course Created",
+                "Course '" + saved.getTitle() + "' was created by " + teacher.getName() + " (" + teacher.getMobileNumber() + ").",
+                "ACADEMIC",
+                "/admin/courses.html"
+        );
+        auditLogService.logAction(teacher.getMobileNumber(), "COURSE_CREATED", "COURSE",
+                String.valueOf(saved.getId()), "Created course: " + saved.getTitle(), null);
         return mapToResponse(saved);
     }
 
@@ -135,10 +150,10 @@ public class CourseService {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + courseId));
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
-        if (user.getRole() != Role.ADMIN && !course.getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !course.getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("You are not authorized to update this course");
         }
 
@@ -154,10 +169,10 @@ public class CourseService {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id: " + courseId));
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + userEmail));
+        User user = userRepository.findByLoginIdentifier(userEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userEmail));
 
-        if (user.getRole() != Role.ADMIN && !course.getTeacher().getId().equals(user.getId())) {
+        if (!user.isAdminOrSuperAdmin() && !course.getTeacher().getId().equals(user.getId())) {
             throw new ForbiddenException("You are not authorized to delete this course");
         }
 

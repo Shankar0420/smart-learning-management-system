@@ -1,9 +1,8 @@
 package com.lms;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.lms.dto.AdminRegisterRequest;
 import com.lms.dto.LoginRequest;
+import com.lms.dto.SuperAdminSetupRequest;
 import com.lms.security.JwtUtils;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,11 +11,13 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 
-import static org.hamcrest.Matchers.*;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -36,183 +37,90 @@ public class AdminRegistrationIntegrationTest {
     @Value("${app.seed.admin-password}")
     private String adminPassword;
 
-    private String getSystemAdminToken() throws Exception {
+    @Test
+    void testSuperAdminStatusReportsInitializedAndSetupRemainsPermanentlyLocked() throws Exception {
+        mockMvc.perform(get("/api/auth/super-admin/status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.initialized").value(true));
+
+        SuperAdminSetupRequest duplicateReq = new SuperAdminSetupRequest();
+        duplicateReq.setName("Second Super Admin");
+        duplicateReq.setMobileNumber("9905340058");
+        duplicateReq.setPassword("StrongPass!2026");
+        duplicateReq.setConfirmPassword("StrongPass!2026");
+
+        mockMvc.perform(post("/api/auth/super-admin/setup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(duplicateReq)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message", containsString("already initialized")));
+    }
+
+    @Test
+    void testUnauthorizedMobileCannotBypassSuperAdminSetupLock() throws Exception {
+        SuperAdminSetupRequest req = new SuperAdminSetupRequest();
+        req.setName("Unauthorized Setup Attempt");
+        req.setMobileNumber("9111111111");
+        req.setPassword("StrongPass!2026");
+        req.setConfirmPassword("StrongPass!2026");
+
+        mockMvc.perform(post("/api/auth/super-admin/setup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void testLegacyPublicRegisterAdminEndpointIsRemovedAndBlocked() throws Exception {
+        String studentToken = jwtUtils.generateToken("9876543210", "STUDENT");
+
+        mockMvc.perform(post("/api/auth/register-admin")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Blocked\",\"mobileNumber\":\"9111122222\",\"password\":\"AdminPass!2026\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void testStudentAndTeacherCannotAccessAdministratorsDirectory() throws Exception {
+        String studentToken = jwtUtils.generateToken("9876543210", "STUDENT");
+        String teacherToken = jwtUtils.generateToken("9123456780", "TEACHER");
+
+        mockMvc.perform(get("/api/admin/administrators")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/admin/administrators")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void testSuperAdminCanViewExclusiveSuperAdministratorAndCannotBeDeactivated() throws Exception {
         LoginRequest login = new LoginRequest();
-        login.setEmail("admin@lms.com");
+        login.setMobileNumber("9905340058");
         login.setPassword(adminPassword);
 
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        String loginRes = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(login)))
                 .andExpect(status().isOk())
-                .andReturn();
+                .andExpect(jsonPath("$.role").value("SUPER_ADMIN"))
+                .andReturn().getResponse().getContentAsString();
 
-        JsonNode node = objectMapper.readTree(result.getResponse().getContentAsString());
-        return node.get("token").asText();
-    }
+        String superAdminToken = objectMapper.readTree(loginRes).get("token").asText();
+        long superAdminId = objectMapper.readTree(loginRes).get("id").asLong();
 
-    @Test
-    void testAnonymousUserCannotRegisterAdminThroughPublicRoute_Returns401() throws Exception {
-        long timestamp = System.currentTimeMillis();
-        AdminRegisterRequest req = new AdminRegisterRequest();
-        req.setName("Intruder Admin");
-        req.setEmail("intruder." + timestamp + "@lms.com");
-        req.setPassword("Password123!");
-        req.setConfirmPassword("Password123!");
-        req.setRegistrationKey("ANY_ARBITRARY_KEY");
-
-        mockMvc.perform(post("/api/auth/register-admin")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isUnauthorized());
-
-        mockMvc.perform(post("/api/admin/administrators")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void testStudentAndTeacherCannotCreateAdmin_Returns403() throws Exception {
-        String studentToken = jwtUtils.generateToken("student1@lms.com", "STUDENT");
-        String teacherToken = jwtUtils.generateToken("teacher@lms.com", "TEACHER");
-
-        AdminRegisterRequest req = new AdminRegisterRequest();
-        req.setName("Unauthorized Admin");
-        req.setEmail("unauth." + System.currentTimeMillis() + "@lms.com");
-        req.setPassword("Password123!");
-        req.setConfirmPassword("Password123!");
-
-        mockMvc.perform(post("/api/admin/administrators")
-                        .header("Authorization", "Bearer " + studentToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isForbidden());
-
-        mockMvc.perform(post("/api/admin/administrators")
-                        .header("Authorization", "Bearer " + teacherToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isForbidden());
-
-        mockMvc.perform(post("/api/auth/register-admin")
-                        .header("Authorization", "Bearer " + studentToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void testPublicRegisterAdminEndpointIsDisabledEvenWithAdminToken_Returns403() throws Exception {
-        String adminToken = getSystemAdminToken();
-
-        AdminRegisterRequest req = new AdminRegisterRequest();
-        req.setName("Direct Route Admin");
-        req.setEmail("direct." + System.currentTimeMillis() + "@lms.com");
-        req.setPassword("Password123!");
-        req.setConfirmPassword("Password123!");
-
-        mockMvc.perform(post("/api/auth/register-admin")
-                        .header("Authorization", "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void testAuthenticatedAdminCanCreateAnotherAdminAndNewlyCreatedAdminCanAccessDashboard() throws Exception {
-        String adminToken = getSystemAdminToken();
-        long timestamp = System.currentTimeMillis();
-        String newAdminEmail = "dean." + timestamp + "@lms.com";
-        String newAdminPass = "DeanSecurePass!2026";
-
-        AdminRegisterRequest req = new AdminRegisterRequest();
-        req.setName("Dr. Academic Dean");
-        req.setEmail(newAdminEmail);
-        req.setPassword(newAdminPass);
-        req.setConfirmPassword(newAdminPass);
-
-        mockMvc.perform(post("/api/admin/administrators")
-                        .header("Authorization", "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.name").value("Dr. Academic Dean"))
-                .andExpect(jsonPath("$.email").value(newAdminEmail))
-                .andExpect(jsonPath("$.role").value("ADMIN"))
-                .andExpect(jsonPath("$.active").value(true))
-                .andExpect(jsonPath("$.password").doesNotExist());
-
-        // Verify newly created admin logs in and accesses admin dashboard
-        LoginRequest login = new LoginRequest();
-        login.setEmail(newAdminEmail);
-        login.setPassword(newAdminPass);
-
-        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(login)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").isNotEmpty())
-                .andExpect(jsonPath("$.role").value("ADMIN"))
-                .andReturn();
-
-        String newAdminJwt = objectMapper.readTree(loginResult.getResponse().getContentAsString()).get("token").asText();
-
-        mockMvc.perform(get("/api/admin/dashboard")
-                        .header("Authorization", "Bearer " + newAdminJwt))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalStudents").isNumber());
-
-        // Verify appears in /api/admin/administrators
         mockMvc.perform(get("/api/admin/administrators")
-                        .header("Authorization", "Bearer " + adminToken))
+                        .header("Authorization", "Bearer " + superAdminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].email", hasItem(newAdminEmail)));
-    }
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[*].mobileNumber", hasItem("9905340058")))
+                .andExpect(jsonPath("$[0].role").value("SUPER_ADMIN"));
 
-    @Test
-    void testAdminCreation_ValidationAndConflictChecks() throws Exception {
-        String adminToken = getSystemAdminToken();
-        long ts = System.currentTimeMillis();
-
-        // Mismatched passwords
-        AdminRegisterRequest mismatch = new AdminRegisterRequest();
-        mismatch.setName("Mismatch Admin");
-        mismatch.setEmail("mismatch." + ts + "@lms.com");
-        mismatch.setPassword("Password123!");
-        mismatch.setConfirmPassword("Different123!");
-
-        mockMvc.perform(post("/api/admin/administrators")
-                        .header("Authorization", "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(mismatch)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message", containsString("Passwords do not match")));
-
-        // Duplicate email
-        AdminRegisterRequest dup = new AdminRegisterRequest();
-        dup.setName("Duplicate Admin");
-        dup.setEmail("admin@lms.com");
-        dup.setPassword("Password123!");
-        dup.setConfirmPassword("Password123!");
-
-        mockMvc.perform(post("/api/admin/administrators")
-                        .header("Authorization", "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(dup)))
-                .andExpect(status().isConflict());
-
-        // Short password
-        AdminRegisterRequest shortPass = new AdminRegisterRequest();
-        shortPass.setName("Short Pass Admin");
-        shortPass.setEmail("short." + ts + "@lms.com");
-        shortPass.setPassword("12345");
-        shortPass.setConfirmPassword("12345");
-
-        mockMvc.perform(post("/api/admin/administrators")
-                        .header("Authorization", "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(shortPass)))
-                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/admin/users/" + superAdminId + "/deactivate")
+                        .header("Authorization", "Bearer " + superAdminToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message", containsString("Protected Super Administrator")));
     }
 }
